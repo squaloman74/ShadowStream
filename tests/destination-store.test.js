@@ -109,3 +109,30 @@ test('stores YouTube OAuth tokens encrypted and exposes no credential values', (
   assert.equal(store.getVerticalCropX(), 0.75);
   assert.equal(store.getFfmpegPath(), 'D:\\ffmpeg\\bin\\ffmpeg.exe');
 });
+
+test('saveSingleDestination saves individual platforms without erasing others and preserves existing key', (t) => {
+  const { directory, store } = makeStore();
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+
+  // Salva Twitch singolarmente
+  store.saveSingleDestination({ platform: 'twitch', server: 'rtmp://live.twitch.tv/app', key: 'twitch-key-1' });
+  let configured = store.getConfiguredDestinations();
+  assert.equal(configured.length, 1);
+  assert.equal(configured[0].name, 'Twitch');
+  assert.equal(configured[0].key, 'twitch-key-1');
+
+  // Salva Kick singolarmente: Twitch NON viene cancellato!
+  store.saveSingleDestination({ platform: 'kick', server: 'rtmp://live.kick.com/app', key: 'kick-key-1' });
+  configured = store.getConfiguredDestinations();
+  assert.equal(configured.length, 2);
+  const twitch = configured.find(d => d.platform === 'twitch');
+  const kick = configured.find(d => d.platform === 'kick');
+  assert.equal(twitch.key, 'twitch-key-1');
+  assert.equal(kick.key, 'kick-key-1');
+
+  // Aggiorna server Twitch con key vuota: mantiene la chiave originale
+  store.saveSingleDestination({ platform: 'twitch', server: 'rtmps://live.twitch.tv/app', key: '' });
+  const updatedTwitch = store.getConfiguredDestinations().find(d => d.platform === 'twitch');
+  assert.equal(updatedTwitch.server, 'rtmps://live.twitch.tv/app');
+  assert.equal(updatedTwitch.key, 'twitch-key-1');
+});

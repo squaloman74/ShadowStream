@@ -1129,6 +1129,10 @@ ipcMain.handle('live:save-destinations', (event, destinations) => {
   if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('Richiesta Live non autorizzata.');
   return getDestinationStore().saveDestinations(destinations);
 });
+ipcMain.handle('live:save-single-destination', (event, destination) => {
+  if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('Richiesta Live non autorizzata.');
+  return getDestinationStore().saveSingleDestination(destination);
+});
 ipcMain.removeHandler('live:set-vertical-crop');
 ipcMain.handle('live:set-vertical-crop', (event, value) => {
   if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('Richiesta Live non autorizzata.');

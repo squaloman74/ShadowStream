@@ -1001,7 +1001,7 @@ input[type="range"]::-webkit-slider-thumb {
   grid-row: 2;
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   width: 100%;
   min-width: 0;
   gap: 8px;
@@ -1412,4 +1412,101 @@ input[type="range"]::-webkit-slider-thumb {
   .side-label {
     display: none;
   }
+}
+
+.btn-main.live.start {
+  background-color: #6366f1;
+  color: #fff;
+  border: 1px solid #818cf8;
+}
+
+.btn-main.live.start:hover {
+  background-color: #4f46e5;
+}
+
+.btn-main.live.stop {
+  background-color: #dc2626;
+  color: #fff;
+  border: 1px solid #ef4444;
+  animation: live-btn-pulse 1.8s infinite;
+}
+
+@keyframes live-btn-pulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+  50% { box-shadow: 0 0 14px rgba(239, 68, 68, 0.7); }
+}
+
+/* Badge rosso DIRETTA sullo schermo */
+.screen-live-badge {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: rgba(220, 38, 38, 0.92);
+  border: 1px solid #f87171;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.7);
+  z-index: 10;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+.screen-live-badge .live-dot-pulse {
+  width: 8px;
+  height: 8px;
+  background-color: #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #ffffff;
+  animation: live-screen-dot 1.2s infinite ease-in-out;
+}
+
+@keyframes live-screen-dot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.4); opacity: 0.4; }
+}
+
+/* Pulsanti salva per singola piattaforma */
+.platform-save-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.btn-save-platform {
+  background-color: #1e293b;
+  color: #38bdf8;
+  border: 1px solid #0284c7;
+  padding: 5px 12px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-save-platform:hover {
+  background-color: #0284c7;
+  color: #ffffff;
+}
+
+.btn-save-platform:active {
+  transform: scale(0.97);
+}
+
+.save-status-feedback {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4ade80;
+  transition: opacity 0.3s;
 }

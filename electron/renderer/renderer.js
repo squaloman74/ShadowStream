@@ -26,6 +26,8 @@ const els = {
   btnSave: document.getElementById('btn-save-clip'),
   btnToggleReplay: document.getElementById('btn-toggle-replay'),
   btnToggleRecord: document.getElementById('btn-toggle-record'),
+  btnToggleLiveMain: document.getElementById('btn-toggle-live-main'),
+  screenLiveBadge: document.getElementById('screen-live-badge'),
   btnCheckUpdates: document.getElementById('btn-check-updates'),
   updateDialog: document.getElementById('update-dialog'),
   updateDialogTitle: document.getElementById('update-dialog-title'),
@@ -860,6 +862,31 @@ function setLiveState(status) {
   els.liveStop.disabled = liveState !== 'live' && liveState !== 'stopping';
   els.liveMessage.textContent = status.message || '';
 
+  // Aggiorna pulsante Home "Vai in Live" / "Termina Diretta" e badge rosso su schermo
+  if (els.btnToggleLiveMain) {
+    const mainLiveText = els.btnToggleLiveMain.querySelector('.btn-text');
+    const mainLiveIcon = els.btnToggleLiveMain.querySelector('.btn-icon');
+    if (liveState === 'live') {
+      els.btnToggleLiveMain.classList.remove('start');
+      els.btnToggleLiveMain.classList.add('stop');
+      if (mainLiveText) mainLiveText.textContent = 'Termina Diretta';
+      if (mainLiveIcon) mainLiveIcon.textContent = '⏹';
+    } else if (liveState === 'starting') {
+      els.btnToggleLiveMain.classList.remove('start');
+      els.btnToggleLiveMain.classList.add('stop');
+      if (mainLiveText) mainLiveText.textContent = 'Avvio Diretta…';
+      if (mainLiveIcon) mainLiveIcon.textContent = '⏳';
+    } else {
+      els.btnToggleLiveMain.classList.remove('stop');
+      els.btnToggleLiveMain.classList.add('start');
+      if (mainLiveText) mainLiveText.textContent = 'Vai in Live';
+      if (mainLiveIcon) mainLiveIcon.textContent = '📡';
+    }
+  }
+  if (els.screenLiveBadge) {
+    els.screenLiveBadge.hidden = (liveState !== 'live' && liveState !== 'starting');
+  }
+
   const activePlatforms = new Set((status.platforms || []).map((name) => name.toLowerCase()));
   for (const platform of LIVE_PLATFORMS) {
     const item = platformElements(platform);
@@ -1155,6 +1182,68 @@ els.webcamApply.addEventListener('click', async () => {
     els.webcamApply.disabled = false;
   }
 });
+
+
+// Gestione pulsante "Vai in Live" / "Termina Diretta" nella Home
+els.btnToggleLiveMain?.addEventListener('click', async () => {
+  if (liveState === 'live' || liveState === 'starting') {
+    els.btnToggleLiveMain.disabled = true;
+    try {
+      await api.stopLive();
+    } catch (error) {
+      console.error('Arresto diretta non riuscito:', error);
+    } finally {
+      els.btnToggleLiveMain.disabled = false;
+    }
+  } else {
+    els.btnToggleLiveMain.disabled = true;
+    try {
+      await saveLiveSettings();
+      await api.startLive();
+    } catch (error) {
+      console.error('Avvio diretta da Home non riuscito:', error);
+      selectView('live');
+      els.liveMessage.textContent = error.message;
+    } finally {
+      els.btnToggleLiveMain.disabled = false;
+    }
+  }
+});
+
+// Gestione pulsanti "Salva [Piattaforma]" dedicati
+for (const platform of LIVE_PLATFORMS) {
+  const saveBtn = document.getElementById(`btn-save-${platform.id}`);
+  const feedback = document.getElementById(`save-status-${platform.id}`);
+  saveBtn?.addEventListener('click', async () => {
+    const item = platformElements(platform);
+    const server = item.server.value.trim();
+    const key = item.key.value.trim();
+    saveBtn.disabled = true;
+    if (feedback) feedback.textContent = 'Salvataggio…';
+    try {
+      await api.saveLiveDestination({
+        platform: platform.id,
+        server,
+        key,
+      });
+      item.key.value = '';
+      item.key.placeholder = 'Salvata e protetta da Windows';
+      item.status.textContent = 'CONFIGURATO';
+      item.checkbox.checked = true;
+      if (feedback) {
+        feedback.textContent = '✓ Salvata!';
+        setTimeout(() => {
+          if (feedback.textContent === '✓ Salvata!') feedback.textContent = '';
+        }, 3000);
+      }
+    } catch (error) {
+      console.error(`Errore salvataggio ${platform.name}:`, error);
+      if (feedback) feedback.textContent = error.message;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+}
 
 api.onLiveStatus(setLiveState);
 loadLiveSettings().catch((error) => {

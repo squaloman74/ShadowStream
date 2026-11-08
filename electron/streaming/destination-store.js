@@ -105,14 +105,19 @@ function createDestinationStore({ filePath, safeStorage, fileSystem = fs }) {
       };
     });
 
-    write({ ...saved, destinations: normalized });
+    // Unisce con le piattaforme già salvate nel file, aggiornando quelle specificate
+    const mergedMap = new Map(saved.destinations.map((d) => [d.platform, d]));
+    for (const d of normalized) {
+      mergedMap.set(d.platform, d);
+    }
+    const merged = Array.from(mergedMap.values());
+    write({ ...saved, destinations: merged });
     return getDestinations();
   }
 
   function saveSingleDestination(destination) {
     if (!destination || !Object.hasOwn(PLATFORMS, destination.platform)
-      || typeof destination.server !== 'string' || typeof destination.key !== 'string'
-      || !destination.key.trim()) {
+      || typeof destination.server !== 'string' || typeof destination.key !== 'string') {
       throw new TypeError('Configurazione piattaforma non valida.');
     }
     if (!safeStorage.isEncryptionAvailable()) {
@@ -134,7 +139,14 @@ function createDestinationStore({ filePath, safeStorage, fileSystem = fs }) {
       throw new TypeError(`Configurazione RTMP non valida per ${name}.`);
     }
     const saved = read();
-    const encryptedKey = safeStorage.encryptString(key).toString('base64');
+    const existing = saved.destinations.find((item) => item.platform === destination.platform);
+    let encryptedKey = existing?.encryptedKey;
+    if (key) {
+      encryptedKey = safeStorage.encryptString(key).toString('base64');
+    }
+    if (!encryptedKey) {
+      throw new TypeError(`Inserisci la chiave streaming per ${name}.`);
+    }
     const destinations = saved.destinations
       .filter((item) => item.platform !== destination.platform);
     destinations.push({

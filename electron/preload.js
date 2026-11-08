@@ -38,6 +38,7 @@ const electronAPI = {
   installUpdate: () => ipcRenderer.invoke('updates:install'),
   getLiveSettings: () => ipcRenderer.invoke('live:get-settings'),
   saveLiveDestinations: (destinations) => ipcRenderer.invoke('live:save-destinations', destinations),
+  saveLiveDestination: (destination) => ipcRenderer.invoke('live:save-single-destination', destination),
   setVerticalCropX: (value) => ipcRenderer.invoke('live:set-vertical-crop', value),
   connectYoutube: (clientId) => ipcRenderer.invoke('live:youtube-connect', clientId),
   getYoutubeStreams: () => ipcRenderer.invoke('live:youtube-streams'),

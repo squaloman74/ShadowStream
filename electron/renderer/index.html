@@ -19,7 +19,7 @@
           <nav class="top-nav">
             <span class="nav-item">INSTANT REPLAY</span>
             <span class="nav-item badge">NVENC</span>
-            <span class="nav-item badge secondary" id="version-badge">27 beta 2.2</span>
+            <span class="nav-item badge secondary" id="version-badge">27 beta 2.6</span>
             <button id="btn-check-updates" class="nav-item update-button" type="button">Aggiorna</button>
           </nav>
         </div>
@@ -68,6 +68,10 @@
           <section id="dashboard-view" class="dashboard-view" aria-label="Home">
           <div class="preview-area">
             <div class="preview-box">
+              <div id="screen-live-badge" class="screen-live-badge" hidden>
+                <span class="live-dot-pulse"></span>
+                <span class="live-badge-text">DIRETTA</span>
+              </div>
               <video id="preview-video" aria-label="Anteprima cattura schermo" autoplay muted playsinline hidden></video>
               <span id="preview-placeholder">Avvio anteprima schermo...</span>
               <div class="preview-zoom" role="group" aria-label="Controlli zoom anteprima">
@@ -88,6 +92,10 @@
             <button id="btn-toggle-record" class="btn-main record start">
               <span class="btn-icon">🔴</span>
               <span class="btn-text">Avvia Registrazione MP4</span>
+            </button>
+            <button id="btn-toggle-live-main" class="btn-main live start" type="button">
+              <span class="btn-icon">📡</span>
+              <span class="btn-text">Vai in Live</span>
             </button>
             <button id="btn-save-clip" class="btn-main save" disabled>
               <span class="btn-icon">💾</span>
@@ -351,6 +359,10 @@
                   <label for="live-twitch-key">Chiave streaming</label>
                   <input id="live-twitch-key" type="password" autocomplete="new-password" />
                 </div>
+                <div class="platform-save-row">
+                  <button id="btn-save-twitch" class="btn-save-platform mini-btn" type="button">Salva Twitch</button>
+                  <span id="save-status-twitch" class="save-status-feedback"></span>
+                </div>
               </section>
 
               <section class="panel live-platform-card" data-live-platform="youtube">
@@ -366,6 +378,10 @@
                 <div class="form-group">
                   <label for="live-youtube-key">Chiave streaming</label>
                   <input id="live-youtube-key" type="password" autocomplete="new-password" />
+                </div>
+                <div class="platform-save-row">
+                  <button id="btn-save-youtube" class="btn-save-platform mini-btn" type="button">Salva YouTube</button>
+                  <span id="save-status-youtube" class="save-status-feedback"></span>
                 </div>
                 <div class="form-group">
                   <label for="youtube-client-id">Client ID OAuth Google (app desktop)</label>
@@ -401,6 +417,10 @@
                   <label for="live-tiktok-key">Chiave streaming</label>
                   <input id="live-tiktok-key" type="password" autocomplete="new-password" />
                 </div>
+                <div class="platform-save-row">
+                  <button id="btn-save-tiktok" class="btn-save-platform mini-btn" type="button">Salva TikTok</button>
+                  <span id="save-status-tiktok" class="save-status-feedback"></span>
+                </div>
               </section>
 
               <section class="panel live-platform-card" data-live-platform="kick">
@@ -416,6 +436,10 @@
                 <div class="form-group">
                   <label for="live-kick-key">Chiave streaming</label>
                   <input id="live-kick-key" type="password" autocomplete="new-password" />
+                </div>
+                <div class="platform-save-row">
+                  <button id="btn-save-kick" class="btn-save-platform mini-btn" type="button">Salva Kick</button>
+                  <span id="save-status-kick" class="save-status-feedback"></span>
                 </div>
               </section>
               </div>
