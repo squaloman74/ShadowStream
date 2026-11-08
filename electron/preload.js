@@ -55,6 +55,7 @@ const electronAPI = {
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
   toggleMaximizeWindow: () => ipcRenderer.invoke('window:toggle-maximize'),
   closeWindow: () => ipcRenderer.invoke('window:close'),
+  getAppVersion: () => ipcRenderer.invoke('app:version'),
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);

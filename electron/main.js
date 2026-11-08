@@ -1103,6 +1103,7 @@ ipcMain.handle('backend:get-capture-settings', () => ({
 ipcMain.handle('backend:get-zoom-settings', () => ({ ...zoomSettings }));
 ipcMain.handle('capture:preview-source', getPreviewSource);
 ipcMain.handle('updates:check', checkForUpdates);
+ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('updates:download', downloadUpdate);
 ipcMain.handle('updates:install', () => {
   if (!updateDownloaded) {

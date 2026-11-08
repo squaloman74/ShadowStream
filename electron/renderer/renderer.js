@@ -4,6 +4,19 @@ const api = window.electronAPI;
 if (!api) {
   throw new Error('Preload Electron API non disponibile.');
 }
+// Aggiorna dinamicamente il badge versione dalla versione dell'app Electron
+if (typeof api.getAppVersion === 'function') {
+  api.getAppVersion().then(v => {
+    const badge = document.getElementById('version-badge');
+    if (badge && v) {
+      // Converte "27.0.0-beta.2" in "27 beta 2"
+      const display = v.replace(/^(\d+)\.\d+\.\d+-beta\.(\d+)$/, '$1 beta $2')
+                       .replace(/^(\d+)\.\d+\.\d+$/, '$1');
+      badge.textContent = display || v;
+    }
+  }).catch(() => {});
+}
+
 
 const els = {
   statusText: document.getElementById('status-text'),
