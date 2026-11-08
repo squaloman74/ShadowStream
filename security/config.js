@@ -1,7 +1,12 @@
 const path = require('path');
 const { isIP } = require('net');
 
-const DATA_DIR = process.env.SHADOWSTREAM_DATA_DIR || __dirname;
+// In produzione il modulo può essere impacchettato in app.asar (read-only).
+// Si usa SHADOWSTREAM_DATA_DIR se impostato, altrimenti la cartella "security"
+// all'interno della directory del progetto (D:\ShadowStream\security), che è
+// sempre scrivibile a runtime sia in sviluppo che in produzione impacchettata.
+const DATA_DIR = process.env.SHADOWSTREAM_DATA_DIR ||
+    require('path').resolve(__dirname, '..', 'security');
 const scanIntervalMs = Number(process.env.SHADOWSTREAM_SCAN_INTERVAL_MS || 30 * 60 * 1000);
 const port = Number(process.env.PORT || 3000);
 

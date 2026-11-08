@@ -3,6 +3,13 @@ const path = require('path');
 const { isIP } = require('net');
 const config = require('../config');
 
+// ---------------------------------------------------------------------------
+// Validazione interna hash SHA-256
+// ---------------------------------------------------------------------------
+function isValidSha256(value) {
+    return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+}
+
 function formatLocalTimestamp(date = new Date()) {
     const parts = new Intl.DateTimeFormat('it-IT', {
         timeZone: 'Europe/Rome',
@@ -18,6 +25,11 @@ function formatLocalTimestamp(date = new Date()) {
     return `${value.day}/${value.month}/${value.year}, ${value.hour}:${value.minute}:${value.second}`;
 }
 
+// ---------------------------------------------------------------------------
+// Lettura/scrittura atomica di active-bans.json
+// La struttura sul disco è: { bans: { [steamHex]: BanRecord } }
+// dove BanRecord può includere il campo opzionale "unbanTokenHash" (SHA-256)
+// ---------------------------------------------------------------------------
 function loadBanState() {
     if (!fs.existsSync(config.stateFile)) return { bans: {} };
 
@@ -32,7 +44,8 @@ function loadBanState() {
             (ban.detectedFile !== null && typeof ban.detectedFile !== 'string') ||
             (ban.steamName !== undefined && typeof ban.steamName !== 'string') ||
             typeof ban.remoteAddress !== 'string' ||
-            (isIP(ban.remoteAddress) === 0 && ban.remoteAddress !== '0.0.0.0/0')
+            (isIP(ban.remoteAddress) === 0 && ban.remoteAddress !== '0.0.0.0/0') ||
+            (ban.unbanTokenHash !== undefined && !isValidSha256(ban.unbanTokenHash))
         ) {
             throw new Error(`Record ban non valido nello stato: ${steamHex}`);
         }
@@ -64,6 +77,82 @@ function removeBan(steamHex) {
     return ban;
 }
 
+// ---------------------------------------------------------------------------
+// saveBanHash / getBanHash / removeBanHash
+//
+// Persistono l'hash SHA-256 del token di sban all'interno del record ban
+// corrispondente in active-bans.json (scrittura atomica).
+// Il token in chiaro viene inviato SOLO su Discord e non viene mai scritto
+// su disco — solo il suo hash SHA-256 viene salvato qui.
+// ---------------------------------------------------------------------------
+
+/**
+ * Salva l'hash SHA-256 del token di sban per uno Steam Hex.
+ * Se il record ban esiste già, aggiunge/aggiorna solo "unbanTokenHash".
+ * Se il record non esiste ancora (raro: evento ban non ancora persistito),
+ * crea un record minimale che verrà arricchito dal daemon al prossimo ciclo.
+ *
+ * @param {string} steamHex  - Steam Hex normalizzato (15-17 char esadecimali)
+ * @param {string} tokenHash - Hash SHA-256 del token di sban (64 char esadecimali)
+ */
+function saveBanHash(steamHex, tokenHash) {
+    if (!/^[0-9a-f]{15,17}$/.test(steamHex)) {
+        throw new TypeError(`saveBanHash: Steam Hex non valido: ${steamHex}`);
+    }
+    if (!isValidSha256(tokenHash)) {
+        throw new TypeError('saveBanHash: il tokenHash deve essere un hash SHA-256 esadecimale a 64 caratteri.');
+    }
+
+    const { bans } = loadBanState();
+    const existing = bans[steamHex];
+    const updatedRecord = existing
+        ? { ...existing, unbanTokenHash: tokenHash }
+        : {
+            // Record minimale — il daemon lo completerà al prossimo ciclo di scansione
+            detectedFile: null,
+            detectedKind: null,
+            steamName: 'Non registrato',
+            reason: 'Ban in attesa di conferma daemon',
+            source: 'sentinel',
+            remoteAddress: '0.0.0.0/0',
+            createdAt: new Date().toISOString(),
+            unbanTokenHash: tokenHash
+          };
+
+    saveBanState({ ...bans, [steamHex]: updatedRecord });
+}
+
+/**
+ * Recupera l'hash SHA-256 del token di sban per uno Steam Hex.
+ *
+ * @param {string} steamHex
+ * @returns {string|null} hash SHA-256 oppure null se non presente
+ */
+function getBanHash(steamHex) {
+    if (!/^[0-9a-f]{15,17}$/.test(steamHex)) return null;
+    const { bans } = loadBanState();
+    const ban = bans[steamHex];
+    return (ban && isValidSha256(ban.unbanTokenHash)) ? ban.unbanTokenHash : null;
+}
+
+/**
+ * Rimuove l'hash di sban dal record ban (senza rimuovere il ban stesso).
+ * Va chiamato dopo che uno sblocco è stato eseguito con successo.
+ *
+ * @param {string} steamHex
+ */
+function removeBanHash(steamHex) {
+    if (!/^[0-9a-f]{15,17}$/.test(steamHex)) return;
+    const { bans } = loadBanState();
+    const existing = bans[steamHex];
+    if (!existing || !existing.unbanTokenHash) return;
+    const { unbanTokenHash: _removed, ...rest } = existing;
+    saveBanState({ ...bans, [steamHex]: rest });
+}
+
+// ---------------------------------------------------------------------------
+// Audit log
+// ---------------------------------------------------------------------------
 function appendAuditLog(message) {
     fs.mkdirSync(config.logDir, { recursive: true });
     fs.appendFileSync(
@@ -78,6 +167,9 @@ function readAuditLog(limit) {
     return fs.readFileSync(config.logFile, 'utf8').split(/\r?\n/).filter(Boolean).slice(-limit);
 }
 
+// ---------------------------------------------------------------------------
+// Staff token
+// ---------------------------------------------------------------------------
 function readStaffToken() {
     if (!fs.existsSync(config.staffTokenFile)) return null;
     const savedToken = fs.readFileSync(config.staffTokenFile, 'utf8').trim();
@@ -100,10 +192,13 @@ function writeStaffToken(token) {
 module.exports = {
     appendAuditLog,
     formatLocalTimestamp,
+    getBanHash,
     loadBanState,
     readAuditLog,
     readStaffToken,
     removeBan,
+    removeBanHash,
+    saveBanHash,
     saveBanState,
     upsertBan,
     writeStaffToken

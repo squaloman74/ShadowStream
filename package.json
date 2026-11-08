@@ -1,6 +1,6 @@
 {
   "name": "shadowstream",
-  "version": "27.0.0-beta.1",
+  "version": "27.0.0-beta.2",
   "private": true,
   "description": "ShadowStream - replay buffer e multi-streaming (Electron + OBS Studio + .NET 8)",
   "main": "electron/main.js",
