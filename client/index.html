@@ -393,8 +393,11 @@
         let updateDialogDismissed = false;
 
         function formatVersion(version) {
-            const beta = /^(\d+)\.\d+\.\d+-beta\.(\d+)$/.exec(version || '');
-            return beta ? `${beta[1]} beta ${beta[2]}` : version || 'Versione sconosciuta';
+            const beta = /^(\d+)\.\d+\.\d+-beta\.(\d+)(?:\.(\d+))?$/.exec(version || '');
+            if (beta) {
+                return beta[3] !== undefined ? `${beta[1]} beta ${beta[2]}.${beta[3]}` : `${beta[1]} beta ${beta[2]}`;
+            }
+            return version || 'Versione sconosciuta';
         }
 
         function renderUpdateStatus(status) {

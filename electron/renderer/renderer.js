@@ -9,9 +9,11 @@ if (typeof api.getAppVersion === 'function') {
   api.getAppVersion().then(v => {
     const badge = document.getElementById('version-badge');
     if (badge && v) {
-      // Converte "27.0.0-beta.2" in "27 beta 2"
-      const display = v.replace(/^(\d+)\.\d+\.\d+-beta\.(\d+)$/, '$1 beta $2')
-                       .replace(/^(\d+)\.\d+\.\d+$/, '$1');
+      // Converte "27.0.0-beta.2.5" in "27 beta 2.2" o "27 beta 2.5"
+      const match = /^(\d+)\.\d+\.\d+-beta\.(\d+)(?:\.(\d+))?$/.exec(v);
+      const display = match
+        ? (match[3] !== undefined ? `${match[1]} beta ${match[2]}.${match[3]}` : `${match[1]} beta ${match[2]}`)
+        : v;
       badge.textContent = display || v;
     }
   }).catch(() => {});
