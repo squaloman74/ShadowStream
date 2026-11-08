@@ -20,7 +20,8 @@
     "asar": true,
     "files": [
       "electron/**/*",
-      "security/services/scanner.js",
+      "security/services/**/*",
+      "security/config.js",
       "package.json"
     ],
     "extraResources": [
