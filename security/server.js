@@ -1,6 +1,6 @@
 const express = require('express');
 const { isIP } = require('net');
-const { randomBytes, timingSafeEqual } = require('crypto');
+const { createHash, randomBytes, timingSafeEqual } = require('crypto');
 const config = require('./config');
 const firewall = require('./services/firewall');
 const storage = require('./services/storage');
@@ -141,19 +141,42 @@ app.post('/api/unban', async (req, res) => {
     }
     const reason = (inputReason || '').trim().replace(/[\r\n]/g, ' ') || 'Sblocco manuale staff';
 
+    // Verifica token di sban se presente nel record del ban (attivo o registrato con hash)
+    const expectedBanHash = storage.getBanHash(steamHex);
+    const providedUnbanToken = typeof req.body?.unbanToken === 'string' ? req.body.unbanToken.trim() : null;
+
+    if (expectedBanHash) {
+        if (!providedUnbanToken) {
+            return res.status(400).json({
+                success: false,
+                error: 'Token di sblocco obbligatorio per revocare questo ban. Incolla il token ricevuto su Discord nel canale #ban-unban.'
+            });
+        }
+        const providedHash = createHash('sha256').update(providedUnbanToken).digest('hex');
+        const expectedBuf = Buffer.from(expectedBanHash, 'utf8');
+        const providedBuf = Buffer.from(providedHash, 'utf8');
+        if (expectedBuf.length !== providedBuf.length || !timingSafeEqual(expectedBuf, providedBuf)) {
+            return res.status(403).json({
+                success: false,
+                error: 'Token di sblocco non valido o errato. Inserisci il token corretto ricevuto da Discord.'
+            });
+        }
+    }
+
     try {
         let ban;
         await firewall.withRuleLock(steamHex, async () => {
             await firewall.removeRuleUnlocked(steamHex);
             ban = storage.removeBan(steamHex);
         });
-        const steamName = ban?.steamName || 'Nome non registrato';
-        storage.appendAuditLog(`SBLOCCO STAFF - ${steamName} (steam_${steamHex}) - Motivo: ${reason}`);
+        const steamName = ban?.steamName || req.body?.steamName || 'Nome non registrato';
+        const serverIp = ban?.remoteAddress || req.body?.serverIp || null;
+        storage.appendAuditLog(`SBLOCCO STAFF - ${steamName} (steam_${steamHex}) - IP: ${serverIp || 'N/D'} - Motivo: ${reason}${expectedBanHash ? ' (Token verificato)' : ''}`);
         return res.json({
             success: true,
             steamHex,
             steamName,
-            serverIp: ban?.remoteAddress || null,
+            serverIp,
             reason,
             message: `Utente steam_${steamHex} sbloccato con successo.`
         });

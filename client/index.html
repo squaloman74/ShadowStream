@@ -316,12 +316,17 @@
                             <label for="banReason">Motivazione <span class="field-note">(facoltativa, massimo 200 caratteri)</span></label>
                             <textarea id="banReason" maxlength="200" placeholder="Aggiungi una nota per il registro staff"></textarea>
                         </div>
+                        <div class="field field-wide" id="unbanTokenGroup">
+                            <label for="unbanToken">Token di sblocco <span class="field-note">(obbligatorio per sbloccare — ricevuto dal bot in #ban-unban)</span></label>
+                            <input type="text" id="unbanToken" maxlength="128" placeholder="Incolla qui il token di sblocco ricevuto su Discord" autocomplete="off" spellcheck="false">
+                            <p class="field-hint" style="margin:4px 0 0;font-size:10px;color:var(--muted);">Lo sblocco richiede: Nome Player, Steam Hex, IP, Motivazione e Token Discord.</p>
+                        </div>
                     </div>
 
                     <div class="staff-actions">
                         <button class="danger-button" id="banBtn" onclick="executeBan()">Applica ban</button>
                         <button class="quiet-button" id="loadBansBtn" onclick="loadActiveBans()">Aggiorna ban attivi</button>
-                        <button class="secondary-button" id="unbanBtn" onclick="executeUnban()">Rimuovi ban selezionato</button>
+                        <button class="secondary-button" id="unbanBtn" onclick="executeUnban()">Sblocca ban</button>
                     </div>
                 </section>
             </div>
@@ -422,7 +427,8 @@
             dialogAction.hidden = !['up-to-date', 'downloaded', 'error'].includes(status.state);
             dialogAction.textContent = status.state === 'downloaded' ? 'Installa e riavvia' : 'Riprova';
             dialogAction.disabled = false;
-            if (!updateDialogDismissed && !['idle', 'unsupported'].includes(status.state)
+            // Il dialog si apre SOLO su richiesta esplicita dell'utente o se un aggiornamento è pronto
+            if (!updateDialogDismissed && userInitiatedUpdateCheck && !['idle', 'unsupported'].includes(status.state)
                 && !updateDialog.open) {
                 updateDialog.showModal();
             }
@@ -532,18 +538,47 @@
 
         async function executeUnban() {
             const steamHex = document.getElementById('targetHex').value.trim();
+            const steamName = document.getElementById('steamName').value.trim();
+            const serverIp = document.getElementById('targetIp').value.trim();
+            const reason = document.getElementById('banReason').value.trim();
+            const unbanToken = document.getElementById('unbanToken').value.trim();
+
             if (!steamHex) {
-                setStatus('warning', 'Dati incompleti', 'Inserisci lo Steam Hex.');
+                setStatus('warning', 'Steam Hex mancante', 'Inserisci lo Steam Hex del player da sbloccare.');
+                document.getElementById('targetHex').focus();
+                return;
+            }
+            if (!steamName) {
+                setStatus('warning', 'Nome player mancante', 'Inserisci il nome Steam registrato del player.');
+                document.getElementById('steamName').focus();
+                return;
+            }
+            if (!serverIp) {
+                setStatus('warning', 'IP da isolare mancante', 'Inserisci l\'indirizzo IP associato al blocco.');
+                document.getElementById('targetIp').focus();
+                return;
+            }
+            if (!unbanToken) {
+                setStatus('warning', 'Token di sblocco mancante', 'Incolla il token di sblocco sicuro ricevuto dal bot Discord in #ban-unban al momento del ban.');
+                document.getElementById('unbanToken').focus();
+                return;
+            }
+            if (!reason) {
+                setStatus('warning', 'Motivazione mancante', 'Inserisci la motivazione per la revoca del ban.');
+                document.getElementById('banReason').focus();
                 return;
             }
 
             setActionButtonsBusy(true);
-            const steamName = document.getElementById('steamName').value.trim();
-            setStatus('working', 'Richiesta di sblocco', `Verifica autorizzazione per ${steamName || steamHex}...`);
+            setStatus('working', 'Verifica sblocco in corso', `Controllo token e autorizzazione per ${steamName} (${steamHex})...`);
             try {
-                const serverIp = document.getElementById('targetIp').value.trim();
-                const reason = document.getElementById('banReason').value.trim();
-                const result = await ipcRenderer.invoke('run-unban', { steamHex, steamName, serverIp, reason });
+                const result = await ipcRenderer.invoke('run-unban', {
+                    steamHex,
+                    steamName,
+                    serverIp,
+                    reason,
+                    unbanToken
+                });
                 if (result.success) {
                     const notification = result.discordNotification;
                     setStatus(
@@ -553,12 +588,13 @@
                             ? `${result.message} Notifica inviata in ban-unban.`
                             : `${result.message} Notifica Discord non riuscita: ${notification?.error || 'esito non disponibile.'}`
                     );
+                    document.getElementById('unbanToken').value = '';
                     await loadActiveBans();
                 } else {
-                    setStatus('error', 'Sblocco non riuscito', result.error || 'Richiesta rifiutata. Verifica i dati e i privilegi Firewall.');
+                    setStatus('error', 'Sblocco rifiutato', result.error || 'Richiesta rifiutata. Verifica token di sblocco e dati inseriti.');
                 }
             } catch (error) {
-                setStatus('error', 'Richiesta non riuscita', 'Impossibile contattare il servizio di sicurezza locale.');
+                setStatus('error', 'Richiesta non riuscita', 'Impossibile contattare il servizio di sicurezza locale: ' + error.message);
             } finally {
                 setActionButtonsBusy(false);
                 await refreshLogs();
@@ -603,7 +639,9 @@
                     document.getElementById('targetHex').value = ban.steamHex;
                     document.getElementById('targetIp').value = ban.serverIp;
                     document.getElementById('banReason').value = ban.reason || '';
-                    document.getElementById('targetHex').focus();
+                    document.getElementById('unbanToken').value = '';
+                    document.getElementById('unbanToken').focus();
+                    setStatus('working', 'Ban selezionato', `Dati compilati per ${ban.steamName || ban.steamHex}. Inserisci il token ricevuto su Discord (#ban-unban) per completare lo sblocco.`);
                 });
                 item.append(identity, select);
                 list.append(item);

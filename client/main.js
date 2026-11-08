@@ -194,9 +194,8 @@ function createWindow() {
         mainWindow = null;
     });
     mainWindow.loadFile(path.join(__dirname, 'index.html'));
-    mainWindow.webContents.once('did-finish-load', () => {
-        void checkForUpdates();
-    });
+    // Controllo aggiornamenti NON automatico — l'utente clicca "Controlla di nuovo"
+    // mainWindow.webContents.once('did-finish-load', () => { void checkForUpdates(); });
 }
 
 app.whenReady().then(async () => {
@@ -330,7 +329,7 @@ ipcMain.handle('run-ban', async (event, request = {}) => {
 });
 
 ipcMain.handle('run-unban', async (event, request = {}) => {
-    const { steamHex, steamName, serverIp, reason } = request || {};
+    const { steamHex, steamName, serverIp, reason, unbanToken } = request || {};
     if (typeof steamHex !== 'string') {
         return { success: false, error: 'Steam Hex non valido.' };
     }
@@ -346,7 +345,13 @@ ipcMain.handle('run-unban', async (event, request = {}) => {
                 'Content-Type': 'application/json',
                 ...authorization
             },
-            body: JSON.stringify({ steamHex, reason })
+            body: JSON.stringify({
+                steamHex,
+                steamName,
+                serverIp,
+                reason,
+                unbanToken: unbanToken ? String(unbanToken).trim() : undefined
+            })
         });
         const result = await readBackendResponse(response);
         if (result.success) {
