@@ -62,8 +62,8 @@ function hasValidStaffToken(request) {
 // [Beta 2.2] sendBanStatus: genera il token di sban e lo include nella risposta
 // Il client riceve il token direttamente senza dipendere dal bot Discord
 function sendBanStatus(res, steamHex, ban) {
-    // Genera token di sban: 32 byte casuali in base64url
-    const unbanToken = randomBytes(32).toString('base64url');
+    // Genera o riutilizza il token di sban in formato hex (64 caratteri esadecimali)
+    const unbanToken = ban.unbanToken || randomBytes(32).toString('hex');
     const unbanTokenHash = createHash('sha256').update(unbanToken).digest('hex');
 
     // Salva l'hash nel record ban per la verifica futura
@@ -81,9 +81,10 @@ function sendBanStatus(res, steamHex, ban) {
         detectedFile: ban.detectedFile,
         detectedKind: ban.detectedKind || 'file',
         reason: ban.reason || '',
-        // [Beta 2.2] Token di sban inviato direttamente al client (fallback bot offline)
+        duration: ban.duration || '2m',
+        expiresAt: ban.expiresAt || null,
         unbanToken,
-        message: 'Integrit\u00e0 compromessa. Il blocco resta attivo fino alla revisione staff.'
+        message: 'Integrità compromessa. Il blocco resta attivo fino alla revisione staff.'
     });
 }
 
@@ -119,12 +120,26 @@ app.post('/api/ban', async (req, res) => {
         return res.status(400).json({ success: false, error: 'La motivazione deve contenere al massimo 200 caratteri.' });
     }
 
-    const reason = (inputReason || '').trim().replace(/[\r\n]/g, ' ') || 'Ban manuale staff';
+    const reason = (inputReason || '').trim().replace(/\r?\n/g, ' ') || 'Ban manuale staff';
+    const duration = typeof req.body?.duration === 'string' ? req.body.duration.trim() : '2m';
+    let expiresAt = null;
+    const now = Date.now();
+    if (duration === '2m') expiresAt = new Date(now + 2 * 60 * 1000).toISOString();
+    else if (duration === '24h') expiresAt = new Date(now + 24 * 60 * 60 * 1000).toISOString();
+    else if (duration === '48h') expiresAt = new Date(now + 48 * 60 * 60 * 1000).toISOString();
+    else if (duration === '72h') expiresAt = new Date(now + 72 * 60 * 60 * 1000).toISOString();
+    else if (duration === 'permaban') expiresAt = null;
+
+    const unbanToken = randomBytes(32).toString('hex');
+
     const ban = {
         detectedFile: null,
         detectedKind: null,
         steamName,
         reason,
+        duration,
+        expiresAt,
+        unbanToken,
         source: 'staff',
         remoteAddress: serverIp,
         createdAt: new Date().toISOString()
@@ -254,5 +269,52 @@ function setDaemonStatusProvider(provider) {
     if (typeof provider !== 'function') throw new TypeError('Il provider dello stato daemon deve essere una funzione.');
     getDaemonStatus = provider;
 }
+
+
+// Watchdog auto-sblocco temporizzato (controlla ogni 5 secondi)
+async function checkExpiredBans() {
+    try {
+        const { bans } = storage.loadBanState();
+        const now = Date.now();
+        for (const [steamHex, ban] of Object.entries(bans)) {
+            if (ban.expiresAt && new Date(ban.expiresAt).getTime() <= now) {
+                console.log('[AUTO-UNBAN] Ban scaduto per ' + (ban.steamName || steamHex) + '. Rimozione blocco...');
+                await firewall.withRuleLock(steamHex, async () => {
+                    await firewall.removeRuleUnlocked(steamHex);
+                    storage.removeBan(steamHex);
+                });
+                storage.appendAuditLog('AUTO-SBAN SCADENZA - ' + (ban.steamName || 'Player') + ' (steam_' + steamHex + ') - IP: ' + (ban.remoteAddress || 'N/D') + ' - Scaduto (' + (ban.duration || '2m') + ')');
+
+                // Notifica asincrona al bot per Discord se attivo
+                try {
+                    const token = storage.readStaffToken();
+                    if (token) {
+                        fetch('http://127.0.0.1:3001/api/shadowstream/events', {
+                            method: 'POST',
+                            headers: {
+                                Authorization: 'Bearer ' + token,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                action: 'auto_unban',
+                                steamHex,
+                                steamName: ban.steamName || 'Player',
+                                serverIp: ban.remoteAddress || 'Non disponibile',
+                                duration: ban.duration || '2m',
+                                reason: 'Scadenza temporale blocco raggiunta',
+                                occurredAt: new Date().toISOString()
+                            }),
+                            signal: AbortSignal.timeout(3000)
+                        }).catch(() => {});
+                    }
+                } catch (_) {}
+            }
+        }
+    } catch (err) {
+        console.error('[AUTO-UNBAN WATCHDOG ERROR]', err.message);
+    }
+}
+const autoUnbanTimer = setInterval(checkExpiredBans, 5000);
+if (typeof autoUnbanTimer.unref === 'function') autoUnbanTimer.unref();
 
 module.exports = { app, setDaemonStatusProvider };
