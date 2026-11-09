@@ -517,15 +517,20 @@
             setActionButtonsBusy(true);
             setStatus('working', 'Richiesta di blocco', `Verifica autorizzazione per ${steamName} (${steamHex})...`);
             try {
-                const result = await ipcRenderer.invoke('run-ban', { steamName, steamHex, serverIp, reason });
+                                const result = await ipcRenderer.invoke('run-ban', { steamName, steamHex, serverIp, reason });
                 if (result.success && result.banned) {
                     const notification = result.discordNotification;
+                    const unbanToken = result.unbanToken || notification?.unbanToken || result.unbanTokenFallback;
+                    if (unbanToken) {
+                        const tokenField = document.getElementById('unbanToken');
+                        if (tokenField) tokenField.value = unbanToken;
+                    }
                     setStatus(
                         notification?.success ? 'success' : 'warning',
-                        notification?.success ? 'Blocco locale attivo' : 'Blocco attivo; Discord non notificato',
+                        notification?.success ? 'Blocco locale attivo' : 'Blocco attivo (Token sblocco generato)',
                         notification?.success
-                            ? `Regola Firewall locale applicata a ${serverIp} per ${steamName}. Notifica inviata in ban-unban.`
-                            : `Il blocco locale è attivo, ma la notifica Discord non è riuscita: ${notification?.error || 'esito non disponibile.'}`
+                            ? Regola Firewall locale applicata a  per . Notifica inviata in ban-unban.
+                            : Blocco locale attivo. Token di sblocco:  (incollato nel campo sottostante). 
                     );
                     await loadActiveBans();
                 } else {

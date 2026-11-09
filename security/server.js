@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const { isIP } = require('net');
 const { createHash, randomBytes, timingSafeEqual } = require('crypto');
 const config = require('./config');
@@ -59,7 +59,20 @@ function hasValidStaffToken(request) {
     return provided.length === expected.length && timingSafeEqual(provided, expected);
 }
 
+// [Beta 2.2] sendBanStatus: genera il token di sban e lo include nella risposta
+// Il client riceve il token direttamente senza dipendere dal bot Discord
 function sendBanStatus(res, steamHex, ban) {
+    // Genera token di sban: 32 byte casuali in base64url
+    const unbanToken = randomBytes(32).toString('base64url');
+    const unbanTokenHash = createHash('sha256').update(unbanToken).digest('hex');
+
+    // Salva l'hash nel record ban per la verifica futura
+    try {
+        storage.saveBanHash(steamHex, unbanTokenHash);
+    } catch (err) {
+        console.error('[BAN TOKEN] Impossibile salvare l\'hash del token di sban:', err.message);
+    }
+
     return res.json({
         success: true,
         banned: true,
@@ -68,7 +81,9 @@ function sendBanStatus(res, steamHex, ban) {
         detectedFile: ban.detectedFile,
         detectedKind: ban.detectedKind || 'file',
         reason: ban.reason || '',
-        message: 'Integrità compromessa. Il blocco resta attivo fino alla revisione staff.'
+        // [Beta 2.2] Token di sban inviato direttamente al client (fallback bot offline)
+        unbanToken,
+        message: 'Integrit\u00e0 compromessa. Il blocco resta attivo fino alla revisione staff.'
     });
 }
 

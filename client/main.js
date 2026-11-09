@@ -320,6 +320,27 @@ ipcMain.handle('run-ban', async (event, request = {}) => {
                 reason: result.reason || reason || 'Ban manuale staff',
                 occurredAt: new Date().toISOString()
             }, { token: getStaffToken() });
+
+            // [Beta 2.2] Fallback: bot Discord offline - mostra il token di sban nell'UI
+            if (!result.discordNotification?.success && result.unbanToken) {
+                result.unbanTokenFallback = result.unbanToken;
+                if (mainWindow && !mainWindow.isDestroyed()) {
+                    dialog.showMessageBox(mainWindow, {
+                        type: 'warning',
+                        title: 'Token Sban - Bot Discord Offline',
+                        message: [
+                            '⚠️ Bot Discord non raggiungibile.',
+                            '',
+                            'Token di sblocco per ' + (result.steamName || steamHex) + ':',
+                            '',
+                            result.unbanToken,
+                            '',
+                            'Copia questo token e incollalo nel campo "Token di sblocco" per sbannare.'
+                        ].join('\n'),
+                        buttons: ['Copiato, grazie']
+                    }).catch(() => {});
+                }
+            }
         }
         return result;
     } catch (error) {
