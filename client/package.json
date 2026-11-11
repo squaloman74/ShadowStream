@@ -67,10 +67,8 @@
     },
     "publish": [
       {
-        "provider": "github",
-        "owner": "squaloman74",
-        "repo": "Sentinel_core",
-        "releaseType": "prerelease"
+        "provider": "generic",
+        "url": "https://codeberg.org/thesqualoman1974/Sentinel_core/releases/download/v27.1.0-beta.1/"
       }
     ]
   },
