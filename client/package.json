@@ -1,6 +1,6 @@
 {
   "name": "sentinel-core-desktop",
-  "version": "27.0.0-beta.2.4",
+  "version": "27.0.0-beta.2.5",
   "private": true,
   "description": "Sentinel Core desktop security application",
   "main": "main.js",
@@ -22,6 +22,8 @@
       "discord-notifier.js",
       "update-errors.js",
       "staff-authorization.js",
+      "auth-manager.js",
+      "config-manager.js",
       "package.json"
     ],
     "extraResources": [
@@ -66,7 +68,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "thesqualoman1974",
+        "owner": "squaloman74",
         "repo": "Sentinel_core",
         "releaseType": "prerelease"
       }

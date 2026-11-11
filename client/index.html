@@ -510,11 +510,136 @@
 
         }
 
+
+        /* --- Login Overlay --- */
+        #loginOverlay {
+            position: fixed; inset: 0; z-index: 9999;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: radial-gradient(ellipse at 12% -15%, rgba(0,231,194,.08), transparent 38%), #0b1018;
+        }
+        #loginOverlay.hidden { display: none; }
+        .login-box {
+            width: min(400px, calc(100% - 48px));
+            border: 1px solid var(--border); border-radius: 16px;
+            padding: 36px 32px; background: var(--surface-raised);
+            box-shadow: 0 24px 80px rgba(0,0,0,.55); text-align: center;
+        }
+        .login-box img { width: 200px; margin-bottom: 20px; }
+        .login-box h2 { font-size: 18px; margin-bottom: 6px; }
+        .login-box p { color: var(--muted); font-size: 12px; margin-bottom: 20px; line-height: 1.5; }
+        .login-box input {
+            display: block; width: 100%; min-height: 42px;
+            border: 1px solid #2a3a4b; border-radius: 8px;
+            padding: 10px 14px; background: #0c131c; color: #edf3f8;
+            font-size: 13px; margin-bottom: 14px; text-align: center;
+            letter-spacing: 2px;
+        }
+        .login-box input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .login-box .login-error { color: var(--danger); font-size: 11px; min-height: 18px; margin-bottom: 8px; }
+        .login-box button { width: 100%; }
+
+
+        /* --- Staff Dialog & RBAC --- */
+        .staff-dialog {
+            width: min(680px, calc(100% - 32px));
+            max-height: 85vh; overflow-y: auto;
+            border: 1px solid var(--border); border-radius: 14px;
+            padding: 28px; background: var(--surface-raised);
+            color: #e8eef5; box-shadow: 0 24px 80px rgba(0,0,0,.55);
+        }
+        .staff-dialog::backdrop { background: rgba(0,0,0,.68); }
+        .staff-dialog h2 { margin-bottom: 8px; font-size: 18px; }
+        .staff-dialog p.desc { color: var(--muted); font-size: 12px; margin-bottom: 20px; }
+        .staff-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 12px; }
+        .staff-table th { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+        .staff-table td { padding: 10px 8px; border-bottom: 1px solid rgba(38,53,69,.5); color: #c9d5e0; }
+        .role-pill {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 750;
+        }
+        .role-owner { background: rgba(255,184,77,.15); color: #ffb84d; border: 1px solid rgba(255,184,77,.35); }
+        .role-admin { background: rgba(0,231,194,.15); color: #00e7c2; border: 1px solid rgba(0,231,194,.35); }
+        .role-moderator { background: rgba(120,174,252,.15); color: #78aefc; border: 1px solid rgba(120,174,252,.35); }
+        .role-helper { background: rgba(189,201,212,.15); color: #bdc9d4; border: 1px solid rgba(189,201,212,.35); }
+        .staff-add-box {
+            border: 1px solid var(--border); border-radius: 10px;
+            padding: 16px; background: rgba(12,19,28,.6); margin-top: 10px;
+        }
+        .staff-add-box h3 { margin-bottom: 12px; font-size: 13px; color: var(--accent); }
+        .helper-mode-notice {
+            display: none; padding: 10px 14px; border-radius: 8px;
+            background: rgba(120,174,252,.1); border: 1px solid rgba(120,174,252,.25);
+            color: #78aefc; font-size: 11px; margin-bottom: 12px;
+        }
+
+        /* --- Logout button --- */
+        .logout-button {
+            display: inline-flex; align-items: center; gap: 6px;
+            min-height: 32px; border: 1px solid rgba(255,98,104,.3); border-radius: 999px;
+            padding: 6px 12px; background: rgba(255,98,104,.1);
+            color: var(--danger); font-size: 10px; font-weight: 800;
+            cursor: pointer; transition: background .16s;
+        }
+        .logout-button:hover { background: rgba(255,98,104,.2); }
+
+        /* --- Settings Dialog --- */
+        .settings-dialog {
+            width: min(620px, calc(100% - 32px));
+            max-height: 85vh; overflow-y: auto;
+            border: 1px solid var(--border); border-radius: 14px;
+            padding: 28px; background: var(--surface-raised);
+            color: #e8eef5; box-shadow: 0 24px 80px rgba(0,0,0,.55);
+        }
+        .settings-dialog::backdrop { background: rgba(0,0,0,.68); }
+        .settings-dialog h2 { margin-bottom: 20px; font-size: 18px; }
+        .settings-section { margin-bottom: 24px; }
+        .settings-section-title {
+            display: flex; align-items: center; gap: 8px;
+            margin-bottom: 14px; padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+            color: var(--accent); font-size: 11px; font-weight: 800;
+            letter-spacing: .14em; text-transform: uppercase;
+        }
+        .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .settings-grid .field-wide { grid-column: 1 / -1; }
+        .settings-dialog .field label { display: block; margin-bottom: 5px; color: #bdc9d4; font-size: 11px; font-weight: 700; }
+        .settings-dialog .field input, .settings-dialog .field select {
+            display: block; width: 100%; min-height: 38px;
+            border: 1px solid #2a3a4b; border-radius: 7px;
+            padding: 9px 10px; background: #0c131c; color: #edf3f8; font-size: 12px;
+        }
+        .settings-dialog .field input:focus, .settings-dialog .field select:focus {
+            outline: 2px solid var(--accent); outline-offset: 2px;
+        }
+        .settings-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+        .txadmin-toggle {
+            display: flex; align-items: center; gap: 10px;
+            margin-bottom: 14px; cursor: pointer;
+        }
+        .txadmin-toggle input[type=checkbox] {
+            width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer;
+        }
+        .txadmin-toggle span { color: #c3ced8; font-size: 12px; font-weight: 700; }
+        .txadmin-fields { transition: opacity .2s; }
+        .txadmin-fields.disabled { opacity: .4; pointer-events: none; }
     </style>
 
 </head>
 
 <body>
+
+
+    <div id="loginOverlay">
+        <div class="login-box">
+            <img src="../assets/logo.png" alt="Sentinel Core">
+            <h2 id="loginTitle">Accesso Staff Sentinel</h2>
+            <p id="loginSubtitle">Inserisci le tue credenziali per accedere.</p>
+            <input type="text" id="loginUsername" placeholder="Nome utente" autocomplete="username" style="letter-spacing:normal;text-align:left;margin-bottom:10px;">
+            <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" autofocus>
+            <div class="login-error" id="loginError"></div>
+            <button class="primary-button" id="loginBtn" type="button">Accedi</button>
+        </div>
+    </div>
 
     <div class="app-shell">
 
@@ -536,6 +661,12 @@
 
                 <p class="update-status" id="updateStatus" role="status" aria-live="polite">Aggiornamenti automatici attivi.</p>
 
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span id="userRoleBadge" class="connection-badge" style="border-color:rgba(0,231,194,0.4);background:rgba(0,231,194,0.06);color:var(--accent);">👤 Staff</span>
+                    <button class="quiet-button" id="staffBtn" type="button" title="Gestione Membri Staff">👥 Staff</button>
+                    <button class="quiet-button" id="settingsBtn" type="button" title="Impostazioni Sentinel Core (Solo Owner)">⚙️ Impostazioni</button>
+                    <button class="logout-button" id="logoutBtn" type="button" title="Disconnetti sessione">🔒 Disconnetti</button>
+                </div>
                 <span class="connection-badge"><span class="connection-dot"></span> Backend locale</span>
 
             </div>
@@ -597,6 +728,9 @@
                     </div>
 
                     <p class="panel-description">Registra il nome Steam insieme a Hex e IP per ritrovare rapidamente il blocco da rimuovere.</p>
+                    <div id="helperNotice" class="helper-mode-notice">
+                        ℹ️ <strong>Modalità Helper (Sola Lettura):</strong> visualizzazione consentita. L'applicazione o revoca dei ban richiede il ruolo Moderator, Administrator o Owner.
+                    </div>
 
 
 
@@ -725,6 +859,7 @@
                         </div>
 
                         <button class="quiet-button" id="refreshLogsBtn" onclick="refreshLogs()">Aggiorna</button>
+                        <button class="quiet-button" id="openLogFileBtn" type="button" title="Apri il log completo TXT con tutti i dettagli">📄 Apri Log TXT</button>
 
                     </div>
 
@@ -1455,6 +1590,42 @@
 
 
         window.addEventListener('DOMContentLoaded', () => {
+            initLogin();
+
+            // Auto-lock: reset timer su ogni attività utente
+            for (const evt of ['mousemove', 'keydown', 'click', 'scroll']) {
+                document.addEventListener(evt, resetAutoLock, { passive: true });
+            }
+
+            // Logout
+            document.getElementById('logoutBtn').addEventListener('click', async () => {
+                await ipcRenderer.invoke('auth:logout');
+                clearTimeout(autoLockTimer);
+                document.getElementById('loginOverlay').classList.remove('hidden');
+                document.getElementById('loginPassword').value = '';
+                document.getElementById('loginError').textContent = '';
+                document.getElementById('loginTitle').textContent = 'Accesso protetto';
+                document.getElementById('loginSubtitle').textContent = 'Inserisci la tua Master Password per accedere a Sentinel Core.';
+                document.getElementById('loginBtn').textContent = 'Accedi';
+            });
+
+            // Staff Management RBAC
+            document.getElementById('staffBtn').addEventListener('click', openStaffDialog);
+            document.getElementById('closeStaffDialog').addEventListener('click', () => document.getElementById('staffDialog').close());
+            document.getElementById('addNewStaffBtn').addEventListener('click', handleAddStaff);
+            document.getElementById('openLogFileBtn').addEventListener('click', async () => {
+                const res = await ipcRenderer.invoke('open-log-file');
+                if (!res.success) {
+                    alert('Errore: ' + (res.error || 'File di log non trovato.'));
+                }
+            });
+
+            // Settings
+            document.getElementById('settingsBtn').addEventListener('click', openSettings);
+            document.getElementById('settingsCancelBtn').addEventListener('click', () => document.getElementById('settingsDialog').close());
+            document.getElementById('settingsSaveBtn').addEventListener('click', saveSettings);
+            document.getElementById('cfgTxadminEnabled').addEventListener('change', updateTxadminFieldsState);
+
 
             const updateButton = document.getElementById('checkUpdatesBtn');
 
@@ -1509,8 +1680,449 @@
 
         });
 
+
+
+        // ========== LOGIN / LOGOUT / AUTO-LOCK & RBAC ==========
+        let autoLockTimer = null;
+        const AUTO_LOCK_MS = 15 * 60 * 1000;
+        let currentUserSession = null;
+
+        function getRoleBadgeInfo(role) {
+            switch ((role || '').toLowerCase()) {
+                case 'owner':
+                    return { label: '👑 Owner / Dev', class: 'role-owner' };
+                case 'admin':
+                    return { label: '🛡️ Administrator', class: 'role-admin' };
+                case 'moderator':
+                    return { label: '⚔️ Moderator', class: 'role-moderator' };
+                case 'helper':
+                    return { label: '🛠️ Helper', class: 'role-helper' };
+                default:
+                    return { label: '👤 Staff', class: 'role-helper' };
+            }
+        }
+
+        function applyRbacUi(user) {
+            currentUserSession = user;
+            const badge = document.getElementById('userRoleBadge');
+            const info = getRoleBadgeInfo(user?.role);
+            badge.textContent = info.label + (user?.username ? (' (' + user.username + ')') : '');
+
+            const settingsBtn = document.getElementById('settingsBtn');
+            const staffBtn = document.getElementById('staffBtn');
+            const helperNotice = document.getElementById('helperNotice');
+            const banBtn = document.getElementById('banBtn');
+            const unbanBtn = document.getElementById('unbanBtn');
+            const permabanOpt = document.querySelector('#banDuration option[value="permaban"]');
+
+            const role = (user?.role || '').toLowerCase();
+
+            // 👑 Owner: tutto attivo
+            if (role === 'owner') {
+                settingsBtn.style.display = 'inline-flex';
+                staffBtn.style.display = 'inline-flex';
+                helperNotice.style.display = 'none';
+                banBtn.disabled = false;
+                unbanBtn.disabled = false;
+                if (permabanOpt) permabanOpt.hidden = false;
+            }
+            // 🛡️ Admin: no settings (token di sistema), ma può gestire staff e ban
+            else if (role === 'admin') {
+                settingsBtn.style.display = 'none';
+                staffBtn.style.display = 'inline-flex';
+                helperNotice.style.display = 'none';
+                banBtn.disabled = false;
+                unbanBtn.disabled = false;
+                if (permabanOpt) permabanOpt.hidden = false;
+            }
+            // ⚔️ Moderator: no settings, no staff, niente permaban
+            else if (role === 'moderator') {
+                settingsBtn.style.display = 'none';
+                staffBtn.style.display = 'none';
+                helperNotice.style.display = 'none';
+                banBtn.disabled = false;
+                unbanBtn.disabled = false;
+                if (permabanOpt) {
+                    permabanOpt.hidden = true;
+                    if (document.getElementById('banDuration').value === 'permaban') {
+                        document.getElementById('banDuration').value = '2m';
+                    }
+                }
+            }
+            // 🛠️ Helper: sola lettura
+            else if (role === 'helper') {
+                settingsBtn.style.display = 'none';
+                staffBtn.style.display = 'none';
+                helperNotice.style.display = 'block';
+                banBtn.disabled = true;
+                unbanBtn.disabled = true;
+            }
+        }
+
+        function resetAutoLock() {
+            ipcRenderer.invoke('auth:touch');
+            clearTimeout(autoLockTimer);
+            autoLockTimer = setTimeout(() => {
+                document.getElementById('loginOverlay').classList.remove('hidden');
+                document.getElementById('loginPassword').value = '';
+                document.getElementById('loginError').textContent = 'Sessione scaduta per inattività.';
+                document.getElementById('loginTitle').textContent = 'Sessione scaduta';
+                document.getElementById('loginSubtitle').textContent = 'Reinserisci le credenziali per continuare.';
+                document.getElementById('loginBtn').textContent = 'Accedi';
+            }, AUTO_LOCK_MS);
+        }
+
+        async function initLogin() {
+            const firstRun = await ipcRenderer.invoke('auth:is-first-run');
+            const overlay = document.getElementById('loginOverlay');
+            const title = document.getElementById('loginTitle');
+            const subtitle = document.getElementById('loginSubtitle');
+            const btn = document.getElementById('loginBtn');
+            const userInput = document.getElementById('loginUsername');
+            const passInput = document.getElementById('loginPassword');
+            const errorEl = document.getElementById('loginError');
+
+            if (firstRun) {
+                title.textContent = '👑 Registrazione Proprietario (Owner)';
+                subtitle.textContent = 'Primo avvio di Sentinel Core: crea il tuo account Owner e imposta la Master Password di sistema.';
+                userInput.value = 'Owner';
+                userInput.placeholder = 'Nome Owner (es. LeadDev)';
+                btn.textContent = 'Crea Account Owner';
+            } else {
+                const hasSession = await ipcRenderer.invoke('auth:check-session');
+                if (hasSession) {
+                    const currentUser = await ipcRenderer.invoke('auth:get-current-user');
+                    if (currentUser) {
+                        applyRbacUi(currentUser);
+                        overlay.classList.add('hidden');
+                        resetAutoLock();
+                        return;
+                    }
+                }
+                title.textContent = '🔒 Accesso Staff Sentinel';
+                subtitle.textContent = 'Inserisci username e password del tuo account staff.';
+                btn.textContent = 'Accedi';
+            }
+
+            overlay.classList.remove('hidden');
+
+            async function doLogin() {
+                const username = userInput.value.trim();
+                const password = passInput.value;
+                if (!username) {
+                    errorEl.textContent = 'Inserisci il nome utente.';
+                    userInput.focus();
+                    return;
+                }
+                if (!password || password.length < 4) {
+                    errorEl.textContent = 'La password deve contenere almeno 4 caratteri.';
+                    passInput.focus();
+                    return;
+                }
+                btn.disabled = true;
+                errorEl.textContent = '';
+
+                if (firstRun) {
+                    const res = await ipcRenderer.invoke('auth:setup-owner', { username, password });
+                    if (res.success) {
+                        applyRbacUi(res.user);
+                        overlay.classList.add('hidden');
+                        resetAutoLock();
+                    } else {
+                        errorEl.textContent = res.error || 'Errore durante la configurazione iniziale.';
+                    }
+                } else {
+                    const res = await ipcRenderer.invoke('auth:login', { username, password });
+                    if (res.success) {
+                        applyRbacUi(res.user);
+                        overlay.classList.add('hidden');
+                        resetAutoLock();
+                    } else {
+                        errorEl.textContent = res.error || 'Credenziali errate.';
+                    }
+                }
+                btn.disabled = false;
+                passInput.value = '';
+            }
+
+            btn.onclick = doLogin;
+            userInput.onkeydown = (e) => { if (e.key === 'Enter') passInput.focus(); };
+            passInput.onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
+        }
+
+        // ========== GESTIONE STAFF (RBAC DIALOG) ==========
+        async function openStaffDialog() {
+            const dialog = document.getElementById('staffDialog');
+            const tableBody = document.getElementById('staffTableBody');
+            const errorEl = document.getElementById('staffActionError');
+            errorEl.textContent = '';
+            tableBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);">Caricamento membri staff...</td></tr>';
+
+            // Adatta le opzioni di creazione in base al ruolo corrente
+            const roleSelect = document.getElementById('newStaffRole');
+            roleSelect.innerHTML = '';
+            if (currentUserSession?.role === 'owner') {
+                roleSelect.innerHTML = `
+                    <option value="admin">🛡️ Administrator (Gestione ban/unban, supervisione staff)</option>
+                    <option value="moderator" selected>⚔️ Moderator (Ban 24h/48h/72h, visualizzazione log)</option>
+                    <option value="helper">🛠️ Helper (Sola lettura richiami e log, nessun ban)</option>
+                `;
+            } else if (currentUserSession?.role === 'admin') {
+                roleSelect.innerHTML = `
+                    <option value="moderator" selected>⚔️ Moderator (Ban 24h/48h/72h, visualizzazione log)</option>
+                    <option value="helper">🛠️ Helper (Sola lettura richiami e log, nessun ban)</option>
+                `;
+            }
+
+            dialog.showModal();
+            await refreshStaffList();
+        }
+
+        async function refreshStaffList() {
+            const tableBody = document.getElementById('staffTableBody');
+            const res = await ipcRenderer.invoke('staff:list');
+            if (!res.success) {
+                tableBody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--danger);">${res.error || 'Impossibile caricare lo staff.'}</td></tr>`;
+                return;
+            }
+
+            const staff = res.staff || [];
+            if (staff.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);">Nessun membro registrato.</td></tr>';
+                return;
+            }
+
+            tableBody.innerHTML = '';
+            for (const member of staff) {
+                const tr = document.createElement('tr');
+                const badgeInfo = getRoleBadgeInfo(member.role);
+
+                const canDelete = currentUserSession?.role === 'owner' 
+                    ? (member.role !== 'owner') 
+                    : (currentUserSession?.role === 'admin' && (member.role === 'moderator' || member.role === 'helper'));
+
+                tr.innerHTML = `
+                    <td><strong>${member.username}</strong></td>
+                    <td><span class="role-pill ${badgeInfo.class}">${badgeInfo.label}</span></td>
+                    <td style="color:var(--muted);font-size:11px;">${member.createdBy || 'setup'}</td>
+                    <td>${canDelete ? `<button class="quiet-button" style="color:var(--danger);padding:4px 8px;font-size:11px;" onclick="handleRemoveStaff('${member.username}')">🗑️ Rimuovi</button>` : '<span style="color:var(--muted);font-size:11px;">Protetto</span>'}</td>
+                `;
+                tableBody.appendChild(tr);
+            }
+        }
+
+        async function handleAddStaff() {
+            const userInput = document.getElementById('newStaffUser');
+            const passInput = document.getElementById('newStaffPass');
+            const roleSelect = document.getElementById('newStaffRole');
+            const errorEl = document.getElementById('staffActionError');
+            const btn = document.getElementById('addNewStaffBtn');
+
+            const username = userInput.value.trim();
+            const password = passInput.value;
+            const role = roleSelect.value;
+
+            if (!username || !password) {
+                errorEl.textContent = 'Inserisci sia nome utente che password temporanea.';
+                return;
+            }
+
+            btn.disabled = true;
+            errorEl.textContent = '';
+
+            const res = await ipcRenderer.invoke('staff:add', { username, password, role });
+            btn.disabled = false;
+
+            if (res.success) {
+                userInput.value = '';
+                passInput.value = '';
+                await refreshStaffList();
+            } else {
+                errorEl.textContent = res.error || 'Errore durante la creazione dello staff.';
+            }
+        }
+
+        async function handleRemoveStaff(username) {
+            if (!confirm('Sei sicuro di voler eliminare l\'account staff di "' + username + '"?')) return;
+            const res = await ipcRenderer.invoke('staff:remove', username);
+            if (res.success) {
+                await refreshStaffList();
+            } else {
+                alert('Impossibile eliminare: ' + (res.error || 'errore sconosciuto'));
+            }
+        }
+
+        // ========== SETTINGS DIALOG (SOLO OWNER) ==========
+        async function openSettings() {
+            if (currentUserSession?.role !== 'owner') {
+                alert('Accesso negato: solo il Proprietario (Owner) può modificare le impostazioni di sistema e i token del Bot/txAdmin.');
+                return;
+            }
+            const dialog = document.getElementById('settingsDialog');
+            const res = await ipcRenderer.invoke('config:load');
+            if (res.success && res.config) {
+                const c = res.config;
+                document.getElementById('cfgBotToken').value = c.botToken || '';
+                document.getElementById('cfgBotName').value = c.botName || '';
+                document.getElementById('cfgGuildId').value = c.guildId || '';
+                document.getElementById('cfgStaffChannelId').value = c.staffChannelId || '';
+                document.getElementById('cfgBanUnbanChannelId').value = c.banUnbanChannelId || '';
+                document.getElementById('cfgRichiamiBanChannelId').value = c.richiamiBanChannelId || '';
+                document.getElementById('cfgPlayerReportChannelId').value = c.playerReportChannelId || '';
+                document.getElementById('cfgTxadminEnabled').checked = !!c.txadminEnabled;
+                document.getElementById('cfgTxadminUrl').value = c.txadminUrl || '';
+                document.getElementById('cfgTxadminToken').value = c.txadminToken || '';
+                updateTxadminFieldsState();
+            }
+            dialog.showModal();
+        }
+
+        function updateTxadminFieldsState() {
+            const enabled = document.getElementById('cfgTxadminEnabled').checked;
+            document.getElementById('txadminFields').classList.toggle('disabled', !enabled);
+        }
+
+        async function saveSettings() {
+            const config = {
+                botToken: document.getElementById('cfgBotToken').value.trim(),
+                botName: document.getElementById('cfgBotName').value.trim(),
+                guildId: document.getElementById('cfgGuildId').value.trim(),
+                staffChannelId: document.getElementById('cfgStaffChannelId').value.trim(),
+                banUnbanChannelId: document.getElementById('cfgBanUnbanChannelId').value.trim(),
+                richiamiBanChannelId: document.getElementById('cfgRichiamiBanChannelId').value.trim(),
+                playerReportChannelId: document.getElementById('cfgPlayerReportChannelId').value.trim(),
+                txadminEnabled: document.getElementById('cfgTxadminEnabled').checked,
+                txadminUrl: document.getElementById('cfgTxadminUrl').value.trim(),
+                txadminToken: document.getElementById('cfgTxadminToken').value.trim()
+            };
+
+            const btn = document.getElementById('settingsSaveBtn');
+            btn.disabled = true;
+            btn.textContent = 'Salvataggio e riavvio...';
+
+            const res = await ipcRenderer.invoke('config:save', config);
+            if (!res.success) {
+                btn.disabled = false;
+                btn.textContent = '💾 Salva e Riavvia Sentinel';
+                alert('Errore salvataggio: ' + (res.error || 'sconosciuto'));
+            }
+        }
     </script>
 
+
+    <dialog class="settings-dialog" id="settingsDialog">
+        <h2>⚙️ Impostazioni Sentinel Core</h2>
+
+        <div class="settings-section">
+            <div class="settings-section-title">🤖 Discord Bot</div>
+            <div class="settings-grid">
+                <div class="field field-wide">
+                    <label for="cfgBotToken">Token del Bot Discord</label>
+                    <input type="password" id="cfgBotToken" placeholder="MTU2ODY... (Token dal Developer Portal)" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="cfgBotName">Nome visualizzato del Bot</label>
+                    <input type="text" id="cfgBotName" placeholder="Es. Sentinel Core" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="cfgGuildId">Server (Guild) ID</label>
+                    <input type="text" id="cfgGuildId" placeholder="ID numerico del server Discord" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="cfgStaffChannelId">ID Canale Staff</label>
+                    <input type="text" id="cfgStaffChannelId" placeholder="ID canale #staff-alerts" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="cfgBanUnbanChannelId">ID Canale #ban-unban</label>
+                    <input type="text" id="cfgBanUnbanChannelId" placeholder="Embed tecnici + Token Sban" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="cfgRichiamiBanChannelId">ID Canale #richiami-ban</label>
+                    <input type="text" id="cfgRichiamiBanChannelId" placeholder="Messaggi testo sanzioni" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="cfgPlayerReportChannelId">ID Canale #resoconto-player</label>
+                    <input type="text" id="cfgPlayerReportChannelId" placeholder="Report scansioni" autocomplete="off">
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <div class="settings-section-title">🎮 Integrazione txAdmin / FiveM</div>
+            <label class="txadmin-toggle">
+                <input type="checkbox" id="cfgTxadminEnabled">
+                <span>Abilita ban/unban tramite txAdmin API</span>
+            </label>
+            <div class="settings-grid txadmin-fields" id="txadminFields">
+                <div class="field field-wide">
+                    <label for="cfgTxadminUrl">URL Base txAdmin</label>
+                    <input type="text" id="cfgTxadminUrl" placeholder="Es. http://127.0.0.1:40120" autocomplete="off">
+                </div>
+                <div class="field field-wide">
+                    <label for="cfgTxadminToken">txAdmin API Token</label>
+                    <input type="password" id="cfgTxadminToken" placeholder="Creabile da txAdmin > Admins > Manage Admins" autocomplete="off">
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-actions">
+            <button class="quiet-button" id="settingsCancelBtn" type="button">Annulla</button>
+            <button class="primary-button" id="settingsSaveBtn" type="button">💾 Salva e Riavvia Sentinel</button>
+        </div>
+    </dialog>
+
+
+    <!-- Dialog Gestione Staff RBAC -->
+    <dialog class="staff-dialog" id="staffDialog">
+        <h2>👥 Gestione Staff & Ruoli</h2>
+        <p class="desc">Gerarchia dei permessi di Sentinel Core. Solo l'Owner o gli Administrator possono gestire lo staff.</p>
+
+        <div style="overflow-x:auto;">
+            <table class="staff-table">
+                <thead>
+                    <tr>
+                        <th>Utente</th>
+                        <th>Grado / Ruolo</th>
+                        <th>Creato Da</th>
+                        <th>Azione</th>
+                    </tr>
+                </thead>
+                <tbody id="staffTableBody">
+                    <tr><td colspan="4" style="text-align:center;color:var(--muted);">Caricamento membri staff...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="staff-add-box" id="staffAddBox">
+            <h3>➕ Aggiungi Membro Staff</h3>
+            <div class="settings-grid">
+                <div class="field">
+                    <label for="newStaffUser">Nome Utente</label>
+                    <input type="text" id="newStaffUser" placeholder="Es. luca_mod" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="newStaffPass">Password Temporanea</label>
+                    <input type="password" id="newStaffPass" placeholder="Minimo 4 caratteri" autocomplete="off">
+                </div>
+                <div class="field field-wide">
+                    <label for="newStaffRole">Ruolo & Permessi</label>
+                    <select id="newStaffRole" style="display:block;width:100%;min-height:38px;border:1px solid #2a3a4b;border-radius:7px;padding:9px 10px;background:#0c131c;color:#edf3f8;font-size:12px;">
+                        <option value="moderator">⚔️ Moderator (Ban 24h/48h/72h, visualizzazione log)</option>
+                        <option value="helper">🛠️ Helper (Sola lettura richiami e log, nessun ban)</option>
+                        <option value="admin">🛡️ Administrator (Gestione ban/unban, supervisione staff)</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+                <button class="primary-button" id="addNewStaffBtn" type="button">Crea Account Staff</button>
+            </div>
+            <div id="staffActionError" style="color:var(--danger);font-size:11px;margin-top:6px;"></div>
+        </div>
+
+        <div class="settings-actions">
+            <button class="quiet-button" id="closeStaffDialog" type="button">Chiudi</button>
+        </div>
+    </dialog>
 </body>
 
 </html>

@@ -5,7 +5,9 @@ const net = require('net');
 const path = require('path');
 const { getStaffToken } = require('./staff-authorization');
 const { notifyDiscordEvent } = require('./discord-notifier');
-const { getUpdateErrorMessage } = require('./update-errors');
+const { getUpdateErrorMessage } = require('./update-errors');
+const authManager = require('./auth-manager');
+const configManager = require('./config-manager');
 
 const electronDataDir = path.join(app.getPath('appData'), 'SentinelCore');
 fs.mkdirSync(electronDataDir, { recursive: true });
@@ -23,7 +25,8 @@ let backendShutdownStarted = false;
 let mainWindow = null;
 let updateCheckPromise = null;
 let updateDownloaded = false;
-let updateStatus = { state: 'idle', version: app.getVersion() };
+let updateStatus = { state: 'idle', version: app.getVersion() };
+let userInitiatedUpdateCheck = false;
 
 function setBackendPort(port) {
     backendOrigin = `http://127.0.0.1:${port}`;
@@ -250,7 +253,75 @@ app.on('before-quit', event => {
 
 ipcMain.handle('updates:get-status', () => updateStatus);
 ipcMain.handle('updates:check', () => checkForUpdates());
-ipcMain.handle('updates:install', () => installDownloadedUpdate());
+ipcMain.handle('updates:install', () => installDownloadedUpdate());
+
+// --- Autenticazione locale & Ruoli (RBAC) ---
+ipcMain.handle('auth:is-first-run', () => authManager.isFirstRun());
+ipcMain.handle('auth:setup-owner', (_event, { username, password }) => {
+    try {
+        return authManager.setupOwner(username, password);
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+ipcMain.handle('auth:login', (_event, { username, password }) => {
+    return authManager.login(username, password);
+});
+ipcMain.handle('auth:logout', () => {
+    authManager.endSession();
+    return { success: true };
+});
+ipcMain.handle('auth:check-session', () => authManager.hasSession());
+ipcMain.handle('auth:get-current-user', () => authManager.getCurrentUser());
+ipcMain.handle('auth:touch', () => { authManager.touchSession(); return true; });
+
+// --- Gestione Staff (RBAC) ---
+ipcMain.handle('staff:list', () => {
+    try {
+        return { success: true, staff: authManager.listStaff() };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+ipcMain.handle('staff:add', (_event, { username, password, role }) => {
+    try {
+        return authManager.addStaff(username, password, role);
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+ipcMain.handle('staff:remove', (_event, targetUsername) => {
+    try {
+        return authManager.removeStaff(targetUsername);
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
+// --- Configurazione Sentinel ---
+ipcMain.handle('config:load', () => {
+    try {
+        return { success: true, config: configManager.loadConfig() };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+ipcMain.handle('config:save', (_event, config) => {
+    const user = authManager.getCurrentUser();
+    if (!user || user.role !== 'owner') {
+        return { success: false, error: 'Accesso negato: solo l\'Owner / Lead Dev può modificare le configurazioni di sistema e i token.' };
+    }
+    try {
+        configManager.saveConfig(config);
+        setTimeout(() => {
+            app.relaunch();
+            app.quit();
+        }, 500);
+        return { success: true };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
 
 ipcMain.handle('get-security-status', async () => {
     try {
@@ -261,6 +332,16 @@ ipcMain.handle('get-security-status', async () => {
     }
 });
 
+ipcMain.handle('open-log-file', async () => {
+    const { shell } = require('electron');
+    const logPath = path.join(process.env.APPDATA || require('os').homedir(), 'ShadowStream', 'security', 'logs', 'shadowstream.log');
+    if (fs.existsSync(logPath)) {
+        await shell.openPath(logPath);
+        return { success: true, path: logPath };
+    }
+    return { success: false, error: 'File di log non trovato.' };
+});
+
 ipcMain.handle('get-security-logs', async () => {
     try {
         const response = await fetch(logsUrl);
