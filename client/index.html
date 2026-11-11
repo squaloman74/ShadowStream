@@ -847,32 +847,14 @@
 
 
                 <section class="panel" aria-labelledby="logsHeading">
-
-                    <div class="log-toolbar">
-
+                    <div class="log-toolbar" style="margin-bottom: 0;">
                         <div>
-
-                            <p class="eyebrow">Attività</p>
-
-                            <h2 id="logsHeading">Registro eventi</h2>
-
+                            <p class="eyebrow">Attività & Sicurezza</p>
+                            <h2 id="logsHeading">Registro Eventi (Log TXT)</h2>
                         </div>
-
-                        <button class="quiet-button" id="refreshLogsBtn" onclick="refreshLogs()">Aggiorna</button>
-                        <button class="quiet-button" id="openLogFileBtn" type="button" title="Apri il log completo TXT con tutti i dettagli">📄 Apri Log TXT</button>
-
+                        <button class="action-button primary" id="openLogFileBtn" type="button" title="Apri il file log completo TXT con tutti i dettagli di sicurezza">📄 Apri Log Completo (TXT)</button>
                     </div>
-
-                    <p class="panel-description">Eventi recenti di scansione, blocco e revisione staff.</p>
-
-                    <p class="log-count" id="logCount">Caricamento...</p>
-
-                    <ul class="log-entries" id="logEntries" aria-live="polite">
-
-                        <li class="log-empty">Caricamento del registro...</li>
-
-                    </ul>
-
+                    <p class="panel-description" style="margin-top: 10px;">Consulta lo storico completo di blocchi firewall, scansioni FiveM, richiami e attività staff direttamente nel file di testo.</p>
                 </section>
 
 
@@ -1508,86 +1490,9 @@
 
 
         async function refreshLogs() {
-
-            const logEntries = document.getElementById('logEntries');
-
-            const logCount = document.getElementById('logCount');
-
-            const refreshButton = document.getElementById('refreshLogsBtn');
-
-            refreshButton.disabled = true;
-
-            try {
-
-                const result = await ipcRenderer.invoke('get-security-logs');
-
-                if (!result.success) {
-
-                    logCount.textContent = 'Registro non disponibile';
-
-                    logEntries.replaceChildren();
-
-                    const item = document.createElement('li');
-
-                    item.className = 'log-empty';
-
-                    item.textContent = result.error || 'Impossibile caricare il registro.';
-
-                    logEntries.append(item);
-
-                    return;
-
-                }
-
-
-
-                const entries = Array.isArray(result.entries) ? result.entries : [];
-
-                logCount.textContent = `${entries.length} ${entries.length === 1 ? 'evento' : 'eventi'} recenti`;
-
-                logEntries.replaceChildren();
-
-                if (entries.length === 0) {
-
-                    const item = document.createElement('li');
-
-                    item.className = 'log-empty';
-
-                    item.textContent = 'Nessun evento registrato.';
-
-                    logEntries.append(item);
-
-                } else {
-
-                    for (const entry of [...entries].reverse()) {
-
-                        const item = document.createElement('li');
-
-                        item.className = 'log-entry';
-
-                        item.textContent = entry;
-
-                        logEntries.append(item);
-
-                    }
-
-                }
-
-            } catch (error) {
-
-                logCount.textContent = 'Registro non disponibile';
-
-                logEntries.textContent = 'Impossibile contattare il backend locale.';
-
-            } finally {
-
-                refreshButton.disabled = false;
-
-            }
-
+            // Registro eventi a video dismesso in favore di log TXT
+            return;
         }
-
-
 
         window.addEventListener('DOMContentLoaded', () => {
             initLogin();

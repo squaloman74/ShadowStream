@@ -1,6 +1,6 @@
 {
   "name": "sentinel-core-desktop",
-  "version": "27.0.0-beta.2.6",
+  "version": "27.0.0-beta.2.7",
   "private": true,
   "description": "Sentinel Core desktop security application",
   "main": "main.js",
@@ -68,7 +68,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://codeberg.org/thesqualoman1974/Sentinel_core/releases/download/v27.0.0-beta.2.6/"
+        "url": "https://codeberg.org/thesqualoman1974/Sentinel_core/releases/download/latest/"
       }
     ]
   },
