@@ -666,6 +666,47 @@
                 <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);text-align:center;">
                     <button type="button" id="switchToRegBtn" style="background:none;border:none;color:#8ba2b5;cursor:pointer;font-size:12px;padding:0;text-decoration:underline;">← Torna alla registrazione</button>
                 </div>
+            
+            <!-- === PANNELLO RECUPERO PASSWORD (OTP) === -->
+            <div id="recoveryPanel" style="display:none;text-align:left;">
+                <h2 style="font-size:16px;color:#00e7c2;margin-bottom:6px;text-align:center;">📧 Recupero Password</h2>
+                <p style="font-size:11px;color:#8ba2b5;margin-bottom:14px;line-height:1.4;text-align:center;">
+                    Inserisci l'<strong>Email</strong> dell'Owner per ricevere il codice di sicurezza a 6 cifre.
+                </p>
+
+                <!-- STEP 1: Inserisci Email -->
+                <div id="recStep1" style="display:flex;flex-direction:column;gap:10px;">
+                    <div>
+                        <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Email Registrata</label>
+                        <input type="email" id="recEmailInput" placeholder="es. tuoindirizzo@gmail.com" style="margin-bottom:4px;letter-spacing:normal;text-align:left;">
+                    </div>
+                    <div id="recStep1Error" style="color:#ff5c5c;font-size:11px;display:none;"></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+                        <button class="quiet-button" id="recCancelBtn" type="button" style="font-size:11px;">← Annulla</button>
+                        <button class="primary-button" id="recSendCodeBtn" type="button" style="width:auto;padding:8px 14px;">Invia Codice</button>
+                    </div>
+                </div>
+
+                <!-- STEP 2: Inserisci Codice + Nuova Password -->
+                <div id="recStep2" style="display:none;flex-direction:column;gap:10px;">
+                    <div style="background:#0c131c;border-left:3px solid #00e7c2;padding:8px 10px;border-radius:4px;font-size:11px;color:#8ba2b5;">
+                        Codice inviato a <strong id="recTargetEmailSpan" style="color:#00e7c2;"></strong>.
+                    </div>
+                    <div>
+                        <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Codice OTP (6 cifre)</label>
+                        <input type="text" id="recOtpInput" placeholder="123456" maxlength="6" style="letter-spacing:6px;text-align:center;font-size:16px;margin-bottom:4px;">
+                    </div>
+                    <div>
+                        <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Nuova Password</label>
+                        <input type="password" id="recNewPassword" placeholder="Almeno 4 caratteri" style="margin-bottom:4px;">
+                    </div>
+                    <div id="recStep2Error" style="color:#ff5c5c;font-size:11px;display:none;"></div>
+                    <div id="recSuccess" style="color:#00e7c2;font-size:11px;display:none;padding:6px;background:rgba(0,231,194,0.08);border-radius:4px;"></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+                        <button class="quiet-button" id="recBackToStep1Btn" type="button" style="font-size:11px;">← Cambia email</button>
+                        <button class="primary-button" id="recSubmitBtn" type="button" style="width:auto;padding:8px 14px;">Reimposta</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -2046,157 +2087,157 @@
             });
         }
 
-        // Recupero Password tramite Email con Codice OTP a 2 passaggi
+        // Recupero Password tramite Email con Codice OTP (Pannello integrato)
         const forgotPwdBtn = document.getElementById('forgotPwdBtn');
-        const recoveryModal = document.getElementById('recoveryModal');
+        const recoveryPanel = document.getElementById('recoveryPanel');
+        const loginPanel = document.getElementById('loginPanel');
+        const regPanel = document.getElementById('regPanel');
         const recCancelBtn = document.getElementById('recCancelBtn');
-        const recCancelBtn2 = document.getElementById('recCancelBtn2');
         const recSendCodeBtn = document.getElementById('recSendCodeBtn');
         const recBackToStep1Btn = document.getElementById('recBackToStep1Btn');
         const recSubmitBtn = document.getElementById('recSubmitBtn');
 
         let currentResetEmail = '';
 
-        
-        window.openRecoveryModalExplicit = function() {
-            console.log('[RECOVERY] Apertura modale richiesta...');
-            const modal = document.getElementById('recoveryModal');
-            if (modal) {
-                resetRecoveryModal();
-                try {
-                    modal.showModal();
-                } catch(e) {
-                    console.warn('[RECOVERY] showModal fallito, uso display block:', e);
-                    modal.style.display = 'block';
-                }
-            } else {
-                console.error('[RECOVERY] recoveryModal non trovato!');
+        function showRecoveryPanel() {
+            if (loginPanel) loginPanel.style.display = 'none';
+            if (regPanel) regPanel.style.display = 'none';
+            if (recoveryPanel) {
+                recoveryPanel.style.display = 'block';
+                document.getElementById('recStep1').style.display = 'flex';
+                document.getElementById('recStep2').style.display = 'none';
+                document.getElementById('recStep1Error').style.display = 'none';
+                document.getElementById('recStep2Error').style.display = 'none';
+                document.getElementById('recSuccess').style.display = 'none';
+                document.getElementById('recOtpInput').value = '';
+                document.getElementById('recNewPassword').value = '';
+                recSendCodeBtn.disabled = false;
+                recSendCodeBtn.textContent = 'Invia Codice';
+                recSubmitBtn.disabled = false;
+                recSubmitBtn.textContent = 'Reimposta';
+                document.getElementById('recEmailInput').focus();
             }
-        };
-
-        function resetRecoveryModal() {
-            document.getElementById('recStep1').style.display = 'flex';
-            document.getElementById('recStep2').style.display = 'none';
-            document.getElementById('recStep1Error').style.display = 'none';
-            document.getElementById('recStep2Error').style.display = 'none';
-            document.getElementById('recSuccess').style.display = 'none';
-            document.getElementById('recOtpInput').value = '';
-            document.getElementById('recNewPassword').value = '';
-            recSendCodeBtn.disabled = false;
-            recSendCodeBtn.textContent = 'Invia Codice via Email';
-            recSubmitBtn.disabled = false;
-            recSubmitBtn.textContent = 'Conferma & Reimposta';
         }
 
-        if (forgotPwdBtn && recoveryModal) {
-            forgotPwdBtn.addEventListener('click', () => {
-                resetRecoveryModal();
-                recoveryModal.showModal();
-            });
-
-            if (recCancelBtn) recCancelBtn.addEventListener('click', () => recoveryModal.close());
-            if (recCancelBtn2) recCancelBtn2.addEventListener('click', () => recoveryModal.close());
-
-            if (recBackToStep1Btn) {
-                recBackToStep1Btn.addEventListener('click', () => {
-                    document.getElementById('recStep1').style.display = 'flex';
-                    document.getElementById('recStep2').style.display = 'none';
-                });
+        function closeRecoveryPanel() {
+            if (recoveryPanel) recoveryPanel.style.display = 'none';
+            if (loginPanel) {
+                loginPanel.style.display = 'block';
+                document.getElementById('loginUsername').focus();
             }
+        }
 
-            // Step 1: Richiesta codice OTP via email
-            if (recSendCodeBtn) {
-                recSendCodeBtn.addEventListener('click', async () => {
-                    const email = document.getElementById('recEmailInput').value.trim();
-                    const err1 = document.getElementById('recStep1Error');
-                    err1.style.display = 'none';
+        window.openRecoveryModalExplicit = showRecoveryPanel;
 
-                    if (!email || !email.includes('@')) {
-                        err1.textContent = 'Inserisci un indirizzo email valido.';
+        if (forgotPwdBtn) {
+            forgotPwdBtn.onclick = showRecoveryPanel;
+        }
+
+        if (recCancelBtn) {
+            recCancelBtn.onclick = closeRecoveryPanel;
+        }
+
+        if (recBackToStep1Btn) {
+            recBackToStep1Btn.onclick = () => {
+                document.getElementById('recStep1').style.display = 'flex';
+                document.getElementById('recStep2').style.display = 'none';
+                document.getElementById('recEmailInput').focus();
+            };
+        }
+
+        // Step 1: Richiesta codice OTP via email
+        if (recSendCodeBtn) {
+            recSendCodeBtn.onclick = async () => {
+                const email = document.getElementById('recEmailInput').value.trim();
+                const err1 = document.getElementById('recStep1Error');
+                err1.style.display = 'none';
+
+                if (!email || !email.includes('@')) {
+                    err1.textContent = 'Inserisci un indirizzo email valido.';
+                    err1.style.display = 'block';
+                    return;
+                }
+
+                recSendCodeBtn.disabled = true;
+                recSendCodeBtn.textContent = 'Invio in corso...';
+
+                try {
+                    const res = await ipcRenderer.invoke('auth:request-reset-otp', { email });
+                    if (res.success) {
+                        currentResetEmail = email;
+                        document.getElementById('recTargetEmailSpan').textContent = email;
+                        document.getElementById('recStep1').style.display = 'none';
+                        document.getElementById('recStep2').style.display = 'flex';
+                        document.getElementById('recOtpInput').focus();
+                    } else {
+                        err1.textContent = res.error || 'Errore durante l\'invio del codice.';
                         err1.style.display = 'block';
-                        return;
                     }
+                } catch (e) {
+                    err1.textContent = 'Errore di comunicazione: ' + e.message;
+                    err1.style.display = 'block';
+                } finally {
+                    recSendCodeBtn.disabled = false;
+                    recSendCodeBtn.textContent = 'Invia Codice';
+                }
+            };
+        }
 
-                    recSendCodeBtn.disabled = true;
-                    recSendCodeBtn.textContent = 'Invio in corso...';
+        // Step 2: Verifica codice OTP e imposta nuova password
+        if (recSubmitBtn) {
+            recSubmitBtn.onclick = async () => {
+                const code = document.getElementById('recOtpInput').value.trim();
+                const pwd = document.getElementById('recNewPassword').value;
+                const err2 = document.getElementById('recStep2Error');
+                const succ = document.getElementById('recSuccess');
 
-                    try {
-                        const res = await ipcRenderer.invoke('auth:request-reset-otp', { email });
-                        if (res.success) {
-                            currentResetEmail = email;
-                            document.getElementById('recTargetEmailSpan').textContent = email;
-                            document.getElementById('recStep1').style.display = 'none';
-                            document.getElementById('recStep2').style.display = 'flex';
-                            document.getElementById('recOtpInput').focus();
-                        } else {
-                            err1.textContent = res.error || 'Errore durante l\'invio del codice.';
-                            err1.style.display = 'block';
-                        }
-                    } catch (e) {
-                        err1.textContent = 'Errore di comunicazione: ' + e.message;
-                        err1.style.display = 'block';
-                    } finally {
-                        recSendCodeBtn.disabled = false;
-                        recSendCodeBtn.textContent = 'Invia Codice via Email';
-                    }
-                });
-            }
+                err2.style.display = 'none';
+                succ.style.display = 'none';
 
-            // Step 2: Verifica codice OTP e imposta nuova password
-            if (recSubmitBtn) {
-                recSubmitBtn.addEventListener('click', async () => {
-                    const code = document.getElementById('recOtpInput').value.trim();
-                    const pwd = document.getElementById('recNewPassword').value;
-                    const err2 = document.getElementById('recStep2Error');
-                    const succ = document.getElementById('recSuccess');
+                if (!code || code.length !== 6) {
+                    err2.textContent = 'Inserisci il codice di verifica a 6 cifre.';
+                    err2.style.display = 'block';
+                    return;
+                }
+                if (!pwd || pwd.length < 4) {
+                    err2.textContent = 'La nuova password deve avere almeno 4 caratteri.';
+                    err2.style.display = 'block';
+                    return;
+                }
 
-                    err2.style.display = 'none';
-                    succ.style.display = 'none';
+                recSubmitBtn.disabled = true;
+                recSubmitBtn.textContent = 'Verifica in corso...';
 
-                    if (!code || code.length !== 6) {
-                        err2.textContent = 'Inserisci il codice di verifica a 6 cifre.';
+                try {
+                    const res = await ipcRenderer.invoke('auth:verify-otp-and-reset', {
+                        email: currentResetEmail,
+                        code: code,
+                        newPassword: pwd
+                    });
+
+                    if (res.success) {
+                        succ.innerHTML = '✅ ' + (res.message || 'Password aggiornata!');
+                        succ.style.display = 'block';
+                        setTimeout(() => {
+                            closeRecoveryPanel();
+                            document.getElementById('loginUsername').value = res.username || 'Owner';
+                            document.getElementById('loginPassword').value = pwd;
+                            const loginErr = document.getElementById('loginError');
+                            loginErr.style.color = '#00e7c2';
+                            loginErr.textContent = 'Password reimpostata! Premi Accedi.';
+                        }, 1800);
+                    } else {
+                        err2.textContent = res.error || 'Codice non valido o scaduto.';
                         err2.style.display = 'block';
-                        return;
                     }
-                    if (!pwd || pwd.length < 4) {
-                        err2.textContent = 'La nuova password deve avere almeno 4 caratteri.';
-                        err2.style.display = 'block';
-                        return;
-                    }
-
-                    recSubmitBtn.disabled = true;
-                    recSubmitBtn.textContent = 'Verifica in corso...';
-
-                    try {
-                        const res = await ipcRenderer.invoke('auth:verify-otp-and-reset', {
-                            email: currentResetEmail,
-                            code: code,
-                            newPassword: pwd
-                        });
-
-                        if (res.success) {
-                            succ.innerHTML = '✅ ' + res.message;
-                            succ.style.display = 'block';
-                            setTimeout(() => {
-                                recoveryModal.close();
-                                document.getElementById('loginUsername').value = res.username || 'Owner';
-                                document.getElementById('loginPassword').value = pwd;
-                                document.getElementById('loginError').style.color = '#00e7c2';
-                                document.getElementById('loginError').textContent = 'Password reimpostata con successo! Accedi ora.';
-                            }, 2000);
-                        } else {
-                            err2.textContent = res.error || 'Codice non valido o scaduto.';
-                            err2.style.display = 'block';
-                        }
-                    } catch (e) {
-                        err2.textContent = 'Errore: ' + e.message;
-                        err2.style.display = 'block';
-                    } finally {
-                        recSubmitBtn.disabled = false;
-                        recSubmitBtn.textContent = 'Conferma & Reimposta';
-                    }
-                });
-            }
+                } catch (e) {
+                    err2.textContent = 'Errore: ' + e.message;
+                    err2.style.display = 'block';
+                } finally {
+                    recSubmitBtn.disabled = false;
+                    recSubmitBtn.textContent = 'Reimposta';
+                }
+            };
         }
 
         // Test Connessione txAdmin & Rileva Nome Server (in Impostazioni)
@@ -2468,50 +2509,7 @@
         </div>
     </dialog>
 
-    <!-- Modal Recupero Master Password via Email con Codice OTP -->
-    <dialog id="recoveryModal" style="position:fixed;top:50%;left:50%;transform:translate(-50%, -50%);z-index:999999;background:#111923;border:1px solid rgba(0,231,194,0.4);border-radius:12px;color:#edf3f8;padding:24px;width:min(480px,92vw);box-shadow:0 20px 60px rgba(0,0,0,0.85);">
-        <h3 style="margin:0 0 8px;color:#00e7c2;font-size:18px;">📧 Reimposta Password tramite Email</h3>
-        <p style="font-size:12px;color:#8ba2b5;margin:0 0 16px;line-height:1.4;" id="recSubtitle">
-            Inserisci l'<strong>Email del Proprietario</strong>: ti invieremo un codice di verifica a 6 cifre per impostare la nuova password.
-        </p>
-
-        <!-- STEP 1: Inserisci Email -->
-        <div id="recStep1" style="display:flex;flex-direction:column;gap:12px;">
-            <div>
-                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Email Registrata</label>
-                <input type="email" id="recEmailInput" placeholder="es. tuoindirizzo@email.com" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#00e7c2;">
-            </div>
-            <div id="recStep1Error" style="color:#ff5c5c;font-size:11px;display:none;"></div>
-            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
-                <button class="quiet-button" id="recCancelBtn" type="button">Annulla</button>
-                <button class="primary-button" id="recSendCodeBtn" type="button">Invia Codice via Email</button>
-            </div>
-        </div>
-
-        <!-- STEP 2: Inserisci Codice + Nuova Password -->
-        <div id="recStep2" style="display:none;flex-direction:column;gap:12px;">
-            <div style="background:#0c131c;border-left:3px solid #00e7c2;padding:10px 12px;border-radius:4px;font-size:12px;color:#8ba2b5;">
-                Abbiamo inviato un codice a <strong id="recTargetEmailSpan" style="color:#00e7c2;"></strong>. Controlla la casella di posta (anche Spam).
-            </div>
-            <div>
-                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Codice di Verifica (6 cifre)</label>
-                <input type="text" id="recOtpInput" placeholder="123456" maxlength="6" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#00e7c2;font-size:18px;letter-spacing:6px;text-align:center;">
-            </div>
-            <div>
-                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Nuova Password Desiderata</label>
-                <input type="password" id="recNewPassword" placeholder="Almeno 4 caratteri" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#fff;">
-            </div>
-            <div id="recStep2Error" style="color:#ff5c5c;font-size:11px;display:none;"></div>
-            <div id="recSuccess" style="color:#00e7c2;font-size:12px;display:none;padding:8px;background:rgba(0,231,194,0.08);border-radius:6px;"></div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
-                <button class="quiet-button" id="recBackToStep1Btn" type="button" style="font-size:11px;">← Cambia email</button>
-                <div style="display:flex;gap:8px;">
-                    <button class="quiet-button" id="recCancelBtn2" type="button">Annulla</button>
-                    <button class="primary-button" id="recSubmitBtn" type="button">Conferma & Reimposta</button>
-                </div>
-            </div>
-        </div>
-    </dialog>
+    
 
 </body>
 
