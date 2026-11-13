@@ -1,6 +1,6 @@
 {
   "name": "sentinel-core-desktop",
-  "version": "27.0.0-beta.2.8",
+  "version": "27.0.0-beta.2.9",
   "private": true,
   "description": "Sentinel Core desktop security application",
   "main": "main.js",
@@ -24,7 +24,8 @@
       "staff-authorization.js",
       "auth-manager.js",
       "config-manager.js",
-      "package.json"
+      "package.json",
+      "txadmin-service.js"
     ],
     "extraResources": [
       {
