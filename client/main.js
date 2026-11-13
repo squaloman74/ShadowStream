@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu } = require('electron');
+﻿const { app, BrowserWindow, dialog, ipcMain, Menu } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const fs = require('fs');
 const net = require('net');
@@ -9,7 +9,7 @@ const { getUpdateErrorMessage } = require('./update-errors');
 const authManager = require('./auth-manager');
 const configManager = require('./config-manager');
 const txadminService = require('./txadmin-service');
-const emailService = require('./email-service');
+const emailService = require('./mail-service');
 
 const electronDataDir = path.join(app.getPath('appData'), 'SentinelCore');
 fs.mkdirSync(electronDataDir, { recursive: true });
@@ -207,7 +207,7 @@ function createWindow() {
         mainWindow = null;
     });
     mainWindow.loadFile(path.join(__dirname, 'index.html'));
-    // Controllo aggiornamenti NON automatico — l'utente clicca "Controlla di nuovo"
+    // Controllo aggiornamenti NON automatico â€” l'utente clicca "Controlla di nuovo"
     // mainWindow.webContents.once('did-finish-load', () => { void checkForUpdates(); });
 }
 
@@ -287,7 +287,7 @@ ipcMain.handle('auth:request-reset-otp', async (_event, { email }) => {
         if (!res.success) return res;
 
         // Invia codice OTP tramite email reale
-        const mailRes = await emailService.sendPasswordResetCode(res.email, res.code);
+        const mailRes = await emailService.sendPasswordResetCode(res.email, res.code, res.username);
         if (!mailRes.success) {
             return { success: false, error: 'Impossibile inviare l\'email con il codice: ' + mailRes.error };
         }
@@ -370,7 +370,7 @@ ipcMain.handle('config:load', () => {
 ipcMain.handle('config:save', (_event, config) => {
     const user = authManager.getCurrentUser();
     if (!user || user.role !== 'owner') {
-        return { success: false, error: 'Accesso negato: solo l\'Owner / Lead Dev può modificare le configurazioni di sistema e i token.' };
+        return { success: false, error: 'Accesso negato: solo l\'Owner / Lead Dev puÃ² modificare le configurazioni di sistema e i token.' };
     }
     try {
         configManager.saveConfig(config);
@@ -389,7 +389,7 @@ ipcMain.handle('config:save', (_event, config) => {
 ipcMain.handle('txadmin:test-connection', async (_event, { url, token }) => {
     const user = authManager.getCurrentUser();
     if (!user || user.role !== 'owner') {
-        return { success: false, error: 'Accesso negato: solo Owner può testare la connessione txAdmin.' };
+        return { success: false, error: 'Accesso negato: solo Owner puÃ² testare la connessione txAdmin.' };
     }
     return txadminService.testTxAdminConnection(url, token);
 });
@@ -501,7 +501,7 @@ ipcMain.handle('run-ban', async (event, request = {}) => {
                         type: 'warning',
                         title: 'Token Sban - Bot Discord Offline',
                         message: [
-                            '⚠️ Bot Discord non raggiungibile.',
+                            'âš ï¸ Bot Discord non raggiungibile.',
                             '',
                             'Token di sblocco per ' + (result.steamName || steamHex) + ':',
                             '',

@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -8,7 +8,7 @@ const ITERATIONS = 310_000;
 const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
 const SALT_BYTES = 32;
-const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minuti di inattività
+const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minuti di inattivitÃ 
 
 const vaultDir = path.join(process.env.APPDATA || require('os').homedir(), 'ShadowStream', 'security');
 const usersVaultPath = path.join(vaultDir, 'users.vault');
@@ -200,7 +200,7 @@ function requestPasswordResetOtp(email) {
 
     // Genera codice a 6 cifre
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = Date.now() + 15 * 60 * 1000; // valido 15 minuti
+    const expiresAt = Date.now() + 10 * 60 * 1000; // valido 10 minuti
 
     otpCache.set(cleanEmail, { code, expiresAt, username: owner.username });
 
@@ -233,7 +233,7 @@ function verifyOtpAndResetPassword(email, otpCode, newPassword) {
 
     if (Date.now() > cached.expiresAt) {
         otpCache.delete(cleanEmail);
-        return { success: false, error: 'Il codice di verifica è scaduto (validità 15 minuti). Richiedine uno nuovo.' };
+        return { success: false, error: 'Il codice di verifica Ã¨ scaduto (validitÃ  10 minuti). Richiedine uno nuovo.' };
     }
 
     if (cached.code !== cleanCode) {
@@ -364,7 +364,7 @@ function addStaff(newUsername, newPassword, newRole) {
         }
     } else if (requester.role === 'admin') {
         if (role === 'owner' || role === 'admin') {
-            throw new Error('Un Administrator può creare solo ruoli Moderator o Helper.');
+            throw new Error('Un Administrator puÃ² creare solo ruoli Moderator o Helper.');
         }
     } else {
         throw new Error('Non hai i permessi per aggiungere membri dello staff.');
@@ -373,7 +373,7 @@ function addStaff(newUsername, newPassword, newRole) {
     const vault = loadVault();
     const existing = vault.users.find(u => u.username.toLowerCase() === cleanUser.toLowerCase());
     if (existing) {
-        throw new Error(`L'utente "${cleanUser}" esiste già.`);
+        throw new Error(`L'utente "${cleanUser}" esiste giÃ .`);
     }
 
     const salt = crypto.randomBytes(SALT_BYTES).toString('hex');
@@ -411,7 +411,7 @@ function removeStaff(targetUsername) {
     }
 
     if (targetUser.role === 'owner') {
-        throw new Error('Non è possibile eliminare l\'account Owner.');
+        throw new Error('Non Ã¨ possibile eliminare l\'account Owner.');
     }
 
     if (requester.username.toLowerCase() === cleanTarget) {
@@ -420,7 +420,7 @@ function removeStaff(targetUsername) {
 
     if (requester.role === 'admin') {
         if (targetUser.role === 'admin') {
-            throw new Error('Un Administrator non può eliminare un altro Administrator.');
+            throw new Error('Un Administrator non puÃ² eliminare un altro Administrator.');
         }
     } else if (requester.role !== 'owner') {
         throw new Error('Non hai i permessi per rimuovere membri dello staff.');
