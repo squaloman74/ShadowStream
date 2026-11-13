@@ -1,6 +1,6 @@
 {
   "name": "sentinel-core-desktop",
-  "version": "27.0.0-beta.2.7",
+  "version": "27.0.0-beta.2.8",
   "private": true,
   "description": "Sentinel Core desktop security application",
   "main": "main.js",

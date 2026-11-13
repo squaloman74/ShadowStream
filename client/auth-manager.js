@@ -8,12 +8,11 @@ const ITERATIONS = 310_000;
 const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
 const SALT_BYTES = 32;
-const SESSION_TIMEOUT_MS = 15 * 60 * 1000; // 15 minuti di inattività
+const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minuti di inattività
 
 const vaultDir = path.join(process.env.APPDATA || require('os').homedir(), 'ShadowStream', 'security');
 const usersVaultPath = path.join(vaultDir, 'users.vault');
-
-// Retrocompatibilità con vecchio vault.auth
+const rememberedSessionPath = path.join(vaultDir, 'session.auth');
 const legacyVaultPath = path.join(vaultDir, 'vault.auth');
 
 const VALID_ROLES = ['owner', 'admin', 'moderator', 'helper'];
@@ -25,25 +24,28 @@ function ensureDir() {
     fs.mkdirSync(vaultDir, { recursive: true });
 }
 
+function generateRecoveryKey() {
+    const raw = crypto.randomBytes(16).toString('hex').toUpperCase();
+    return `SENTINEL-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}`;
+}
+
 function loadVault() {
     ensureDir();
+    let data = { version: 3, users: [], recoveryHash: null, recoverySalt: null };
     if (fs.existsSync(usersVaultPath)) {
         try {
             const raw = fs.readFileSync(usersVaultPath, 'utf8');
-            const data = JSON.parse(raw);
-            if (Array.isArray(data.users)) return data;
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.users)) data = parsed;
         } catch (e) {
             console.error('[Auth] Errore lettura users.vault:', e.message);
         }
-    }
-
-    // Migrazione legacy se esiste vault.auth e non users.vault
-    if (fs.existsSync(legacyVaultPath)) {
+    } else if (fs.existsSync(legacyVaultPath)) {
         try {
             const oldVault = JSON.parse(fs.readFileSync(legacyVaultPath, 'utf8'));
             if (oldVault.hash && oldVault.salt) {
-                const migrated = {
-                    version: 2,
+                data = {
+                    version: 3,
                     users: [
                         {
                             username: 'Owner',
@@ -55,15 +57,25 @@ function loadVault() {
                             createdAt: oldVault.createdAt || new Date().toISOString(),
                             createdBy: 'system'
                         }
-                    ]
+                    ],
+                    recoveryHash: null,
+                    recoverySalt: null
                 };
-                fs.writeFileSync(usersVaultPath, JSON.stringify(migrated, null, 2), 'utf8');
-                return migrated;
             }
         } catch {}
     }
 
-    return { version: 2, users: [] };
+    // Se esiste l'Owner ma manca la Recovery Key, la generiamo e salviamo
+    if (data.users && data.users.some(u => u.role === 'owner') && !data.recoveryHash) {
+        const key = generateRecoveryKey();
+        const salt = crypto.randomBytes(SALT_BYTES).toString('hex');
+        data.recoverySalt = salt;
+        data.recoveryHash = hashPassword(key, salt);
+        data._initialRecoveryKey = key; // temporaneo per la visualizzazione iniziale
+        saveVault(data);
+    }
+
+    return data;
 }
 
 function saveVault(data) {
@@ -92,8 +104,12 @@ function setupOwner(username, password) {
     const salt = crypto.randomBytes(SALT_BYTES).toString('hex');
     const hash = hashPassword(password, salt);
 
+    const recoveryKey = generateRecoveryKey();
+    const recoverySalt = crypto.randomBytes(SALT_BYTES).toString('hex');
+    const recoveryHash = hashPassword(recoveryKey, recoverySalt);
+
     const vault = {
-        version: 2,
+        version: 3,
         users: [
             {
                 username: cleanUser,
@@ -105,12 +121,18 @@ function setupOwner(username, password) {
                 createdAt: new Date().toISOString(),
                 createdBy: 'setup'
             }
-        ]
+        ],
+        recoverySalt,
+        recoveryHash
     };
 
     saveVault(vault);
     startSession({ username: cleanUser, role: 'owner' });
-    return { success: true, user: { username: cleanUser, role: 'owner' } };
+    return {
+        success: true,
+        user: { username: cleanUser, role: 'owner' },
+        recoveryKey
+    };
 }
 
 function verifyUserPassword(user, password) {
@@ -127,7 +149,7 @@ function verifyUserPassword(user, password) {
     return crypto.timingSafeEqual(inputHash, storedHash);
 }
 
-function login(username, password) {
+function login(username, password, rememberMe = false) {
     if (!username || !password) {
         return { success: false, error: 'Inserisci username e password.' };
     }
@@ -143,9 +165,115 @@ function login(username, password) {
     }
 
     startSession({ username: user.username, role: user.role });
+
+    if (rememberMe) {
+        saveRememberedSession(user.username, user.role);
+    } else {
+        clearRememberedSession();
+    }
+
     return {
         success: true,
         user: { username: user.username, role: user.role }
+    };
+}
+
+// ---- Salvataggio credenziali locali ("Ricordami su questo PC") ----
+function saveRememberedSession(username, role) {
+    try {
+        ensureDir();
+        const payload = JSON.stringify({
+            username,
+            role,
+            savedAt: Date.now()
+        });
+        fs.writeFileSync(rememberedSessionPath, payload, 'utf8');
+    } catch (e) {
+        console.error('[Auth] Impossibile salvare sessione ricordata:', e.message);
+    }
+}
+
+function getRememberedSession() {
+    try {
+        if (!fs.existsSync(rememberedSessionPath)) return null;
+        const data = JSON.parse(fs.readFileSync(rememberedSessionPath, 'utf8'));
+        if (data && data.username && data.role) return data;
+    } catch {}
+    return null;
+}
+
+function clearRememberedSession() {
+    try {
+        if (fs.existsSync(rememberedSessionPath)) {
+            fs.unlinkSync(rememberedSessionPath);
+        }
+    } catch {}
+}
+
+// ---- Recupero e Reset Credenziali con Master Recovery Key ----
+function resetOwnerWithRecoveryKey(recoveryKey, newUsername, newPassword) {
+    const cleanKey = (recoveryKey || '').trim().toUpperCase();
+    const cleanUser = (newUsername || 'Owner').trim();
+
+    if (!cleanKey) {
+        return { success: false, error: 'Inserisci la Master Recovery Key di emergenza.' };
+    }
+    if (!cleanUser || cleanUser.length < 2) {
+        return { success: false, error: 'Il nuovo nome utente deve avere almeno 2 caratteri.' };
+    }
+    if (!newPassword || newPassword.length < 4) {
+        return { success: false, error: 'La nuova password deve contenere almeno 4 caratteri.' };
+    }
+
+    const vault = loadVault();
+    if (!vault.recoveryHash || !vault.recoverySalt) {
+        return { success: false, error: 'Nessuna Master Recovery Key configurata nel sistema.' };
+    }
+
+    const inputHash = crypto.pbkdf2Sync(cleanKey, vault.recoverySalt, ITERATIONS, KEY_LENGTH, DIGEST);
+    const storedHash = Buffer.from(vault.recoveryHash, 'hex');
+
+    if (inputHash.length !== storedHash.length || !crypto.timingSafeEqual(inputHash, storedHash)) {
+        return { success: false, error: 'Master Recovery Key NON valida o errata.' };
+    }
+
+    // Key valida! Troviamo o ricreiamo l'account Owner
+    let owner = vault.users.find(u => u.role === 'owner');
+    const newSalt = crypto.randomBytes(SALT_BYTES).toString('hex');
+    const newHash = hashPassword(newPassword, newSalt);
+
+    if (owner) {
+        owner.username = cleanUser;
+        owner.salt = newSalt;
+        owner.hash = newHash;
+        owner.updatedAt = new Date().toISOString();
+    } else {
+        vault.users.unshift({
+            username: cleanUser,
+            role: 'owner',
+            salt: newSalt,
+            hash: newHash,
+            iterations: ITERATIONS,
+            algo: DIGEST,
+            createdAt: new Date().toISOString(),
+            createdBy: 'recovery'
+        });
+    }
+
+    // Genera una nuova Recovery Key per il futuro
+    const newRecoveryKey = generateRecoveryKey();
+    const newRecoverySalt = crypto.randomBytes(SALT_BYTES).toString('hex');
+    vault.recoverySalt = newRecoverySalt;
+    vault.recoveryHash = hashPassword(newRecoveryKey, newRecoverySalt);
+
+    saveVault(vault);
+    clearRememberedSession();
+
+    return {
+        success: true,
+        message: 'Credenziali Proprietario (Owner) ripristinate con successo!',
+        user: { username: cleanUser, role: 'owner' },
+        newRecoveryKey
     };
 }
 
@@ -161,6 +289,7 @@ function startSession(userData) {
 function endSession() {
     currentSession = null;
     lastActivityTimestamp = 0;
+    clearRememberedSession();
 }
 
 function hasSession() {
@@ -187,7 +316,6 @@ function touchSession() {
 }
 
 // ---- Gestione Staff (RBAC) ----
-
 function listStaff() {
     if (!hasSession()) {
         throw new Error('Sessione non valida o scaduta.');
@@ -224,14 +352,11 @@ function addStaff(newUsername, newPassword, newRole) {
         throw new Error('Ruolo non valido. Ruoli consentiti: Administrator, Moderator, Helper.');
     }
 
-    // Regole di gerarchia per la creazione
     if (requester.role === 'owner') {
-        // Owner può creare tutto tranne duplicare owner se non desiderato (consentito admin, moderator, helper)
         if (role === 'owner') {
             throw new Error('Non puoi creare un altro account Owner.');
         }
     } else if (requester.role === 'admin') {
-        // Admin può creare SOLO moderator o helper
         if (role === 'owner' || role === 'admin') {
             throw new Error('Un Administrator può creare solo ruoli Moderator o Helper.');
         }
@@ -287,7 +412,6 @@ function removeStaff(targetUsername) {
         throw new Error('Non puoi eliminare il tuo stesso account.');
     }
 
-    // Gerarchia eliminazione
     if (requester.role === 'admin') {
         if (targetUser.role === 'admin') {
             throw new Error('Un Administrator non può eliminare un altro Administrator.');
@@ -301,6 +425,17 @@ function removeStaff(targetUsername) {
     return { success: true, removed: targetUsername };
 }
 
+function getRecoveryKeyInfo() {
+    if (!hasSession() || currentSession.role !== 'owner') {
+        return null;
+    }
+    const vault = loadVault();
+    return {
+        hasRecoveryKey: !!vault.recoveryHash,
+        initialRecoveryKey: vault._initialRecoveryKey || null
+    };
+}
+
 module.exports = {
     isFirstRun,
     setupOwner,
@@ -310,6 +445,11 @@ module.exports = {
     hasSession,
     getCurrentUser,
     touchSession,
+    saveRememberedSession,
+    getRememberedSession,
+    clearRememberedSession,
+    resetOwnerWithRecoveryKey,
+    getRecoveryKeyInfo,
     listStaff,
     addStaff,
     removeStaff,

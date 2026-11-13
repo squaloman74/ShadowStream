@@ -637,6 +637,14 @@
             <input type="text" id="loginUsername" placeholder="Nome utente" autocomplete="username" style="letter-spacing:normal;text-align:left;margin-bottom:10px;">
             <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" autofocus>
             <div class="login-error" id="loginError"></div>
+            
+            <div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 14px;font-size:11px;color:#8ba2b5;">
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                    <input type="checkbox" id="rememberMeCheck" style="accent-color:#00e7c2;cursor:pointer;">
+                    <span>Ricordami su questo PC</span>
+                </label>
+                <button type="button" id="forgotPwdBtn" style="background:none;border:none;color:#00e7c2;cursor:pointer;font-size:11px;padding:0;text-decoration:underline;">Recupera Master</button>
+            </div>
             <button class="primary-button" id="loginBtn" type="button">Accedi</button>
         </div>
     </div>
@@ -809,6 +817,24 @@
 
 
             <aside class="side-column">
+
+                <!-- Pannello Giocatori Online txAdmin / FiveM -->
+                <section class="panel" id="txadminPlayersPanel" aria-labelledby="txadminPlayersHeading">
+                    <div class="log-toolbar">
+                        <div>
+                            <p class="eyebrow" id="txadminServerTag">FiveM / txAdmin</p>
+                            <h2 id="txadminPlayersHeading" style="font-size:16px;">Giocatori Online</h2>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <span class="log-count" id="txadminPlayersCount" style="color:var(--accent);font-weight:bold;">Caricamento...</span>
+                            <button class="quiet-button" id="refreshPlayersBtn" onclick="loadTxAdminPlayers()" type="button" title="Aggiorna lista giocatori online">🔄</button>
+                        </div>
+                    </div>
+                    <p class="panel-description" id="txadminServerDesc" style="margin-bottom:10px;">Clicca su un giocatore online per compilare istantaneamente il form di blocco.</p>
+                    <ul class="log-entries active-bans-list" id="txadminPlayersList" style="max-height: 190px; overflow-y: auto;">
+                        <li class="log-empty">Verifica stato del server in corso...</li>
+                    </ul>
+                </section>
 
                 <section class="panel" aria-labelledby="activeBansHeading">
 
@@ -1496,6 +1522,9 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             initLogin();
+            initRememberedAuth();
+            setTimeout(loadTxAdminPlayers, 1500);
+            setInterval(loadTxAdminPlayers, 30000);
 
             // Auto-lock: reset timer su ogni attività utente
             for (const evt of ['mousemove', 'keydown', 'click', 'scroll']) {
@@ -1737,7 +1766,8 @@
                         errorEl.textContent = res.error || 'Errore durante la configurazione iniziale.';
                     }
                 } else {
-                    const res = await ipcRenderer.invoke('auth:login', { username, password });
+                    const rememberMe = document.getElementById('rememberMeCheck')?.checked || false;
+            const res = await ipcRenderer.invoke('auth:login', { username, password, rememberMe });
                     if (res.success) {
                         applyRbacUi(res.user);
                         overlay.classList.add('hidden');
@@ -1912,6 +1942,247 @@
                 alert('Errore salvataggio: ' + (res.error || 'sconosciuto'));
             }
         }
+
+        // ---- Integrazione txAdmin, Player Live & Recupero Master ----
+
+        let currentTxAdminServerName = 'FiveM Server';
+
+        async function initRememberedAuth() {
+            try {
+                const remembered = await ipcRenderer.invoke('auth:get-remembered');
+                if (remembered && remembered.username) {
+                    const userInput = document.getElementById('loginUsername');
+                    const remCheck = document.getElementById('rememberMeCheck');
+                    if (userInput) userInput.value = remembered.username;
+                    if (remCheck) remCheck.checked = true;
+                }
+            } catch {}
+        }
+
+        // Listener per cambio ambito blocco (Totale vs Solo txAdmin)
+        const banTypeSelect = document.getElementById('banTypeSelect');
+        if (banTypeSelect) {
+            banTypeSelect.addEventListener('change', () => {
+                const hint = document.getElementById('banTypeHint');
+                if (banTypeSelect.value === 'txadmin_only') {
+                    hint.innerHTML = '🎮 <strong>Ban Solo Server:</strong> espelle e banna il giocatore esclusivamente su questo server FiveM tramite txAdmin API, senza bloccare il Firewall globale.';
+                } else {
+                    hint.innerHTML = '🛡️ <strong>Ban Totale:</strong> isola il player a livello Firewall locale e txAdmin (sblocco esclusivo con token da questo server).';
+                }
+            });
+        }
+
+        // Recupero Master con Recovery Key
+        const forgotPwdBtn = document.getElementById('forgotPwdBtn');
+        const recoveryModal = document.getElementById('recoveryModal');
+        const recCancelBtn = document.getElementById('recCancelBtn');
+        const recSubmitBtn = document.getElementById('recSubmitBtn');
+
+        if (forgotPwdBtn && recoveryModal) {
+            forgotPwdBtn.addEventListener('click', () => {
+                document.getElementById('recError').style.display = 'none';
+                document.getElementById('recSuccess').style.display = 'none';
+                document.getElementById('recKeyInput').value = '';
+                document.getElementById('recNewPassword').value = '';
+                recoveryModal.showModal();
+            });
+            recCancelBtn.addEventListener('click', () => recoveryModal.close());
+            recSubmitBtn.addEventListener('click', async () => {
+                const key = document.getElementById('recKeyInput').value.trim();
+                const user = document.getElementById('recNewUsername').value.trim();
+                const pwd = document.getElementById('recNewPassword').value;
+                const errDiv = document.getElementById('recError');
+                const succDiv = document.getElementById('recSuccess');
+
+                errDiv.style.display = 'none';
+                succDiv.style.display = 'none';
+
+                if (!key || !user || !pwd) {
+                    errDiv.textContent = 'Compila tutti i campi richiesti.';
+                    errDiv.style.display = 'block';
+                    return;
+                }
+
+                recSubmitBtn.disabled = true;
+                recSubmitBtn.textContent = 'Verifica in corso...';
+
+                try {
+                    const res = await ipcRenderer.invoke('auth:reset-owner', {
+                        recoveryKey: key,
+                        newUsername: user,
+                        newPassword: pwd
+                    });
+
+                    if (res.success) {
+                        succDiv.innerHTML = res.message + '<br><strong>Nuova Recovery Key:</strong> ' + res.newRecoveryKey;
+                        succDiv.style.display = 'block';
+                        setTimeout(() => {
+                            recoveryModal.close();
+                            document.getElementById('loginUsername').value = user;
+                            document.getElementById('loginPassword').value = pwd;
+                        }, 2500);
+                    } else {
+                        errDiv.textContent = res.error || 'Errore durante il recupero.';
+                        errDiv.style.display = 'block';
+                    }
+                } catch (e) {
+                    errDiv.textContent = 'Errore di comunicazione: ' + e.message;
+                    errDiv.style.display = 'block';
+                } finally {
+                    recSubmitBtn.disabled = false;
+                    recSubmitBtn.textContent = 'Reimposta Credenziali';
+                }
+            });
+        }
+
+        // Test Connessione txAdmin & Rileva Nome Server (in Impostazioni)
+        const btnTestTxadmin = document.getElementById('btnTestTxadmin');
+        if (btnTestTxadmin) {
+            btnTestTxadmin.addEventListener('click', async () => {
+                const url = document.getElementById('cfgTxadminUrl').value.trim();
+                const token = document.getElementById('cfgTxadminToken').value.trim();
+                const statusSpan = document.getElementById('txadminTestStatus');
+
+                statusSpan.style.color = '#8ba2b5';
+                statusSpan.textContent = 'Connessione in corso...';
+                btnTestTxadmin.disabled = true;
+
+                try {
+                    const res = await ipcRenderer.invoke('txadmin:test-connection', { url, token });
+                    if (res.success) {
+                        currentTxAdminServerName = res.serverName;
+                        statusSpan.style.color = '#00e7c2';
+                        statusSpan.textContent = '🟢 Server rilevato: ' + res.serverName + (res.playerCount !== undefined ? ' (' + res.playerCount + ' player online)' : '');
+                    } else {
+                        statusSpan.style.color = '#ff5c5c';
+                        statusSpan.textContent = '❌ ' + (res.error || 'Server non raggiungibile');
+                    }
+                } catch (e) {
+                    statusSpan.style.color = '#ff5c5c';
+                    statusSpan.textContent = 'Errore: ' + e.message;
+                } finally {
+                    btnTestTxadmin.disabled = false;
+                }
+            });
+        }
+
+        // Caricamento Giocatori Online txAdmin / FiveM
+        async function loadTxAdminPlayers() {
+            const listEl = document.getElementById('txadminPlayersList');
+            const countEl = document.getElementById('txadminPlayersCount');
+            const serverTag = document.getElementById('txadminServerTag');
+            const refreshBtn = document.getElementById('refreshPlayersBtn');
+
+            if (!listEl || !countEl) return;
+            if (refreshBtn) refreshBtn.disabled = true;
+
+            try {
+                // Recupera info server
+                const sInfo = await ipcRenderer.invoke('txadmin:get-server-info');
+                if (sInfo && sInfo.enabled && sInfo.serverName) {
+                    serverTag.textContent = sInfo.serverName;
+                }
+
+                const res = await ipcRenderer.invoke('txadmin:get-players');
+                if (!res.success) {
+                    countEl.textContent = 'Disconnesso';
+                    countEl.style.color = '#ff5c5c';
+                    listEl.replaceChildren();
+                    const li = document.createElement('li');
+                    li.className = 'log-empty';
+                    li.textContent = res.error || 'txAdmin non attivo o server offline.';
+                    listEl.append(li);
+                    return;
+                }
+
+                const players = Array.isArray(res.players) ? res.players : [];
+                countEl.textContent = players.length + ' Online';
+                countEl.style.color = 'var(--accent)';
+                listEl.replaceChildren();
+
+                if (players.length === 0) {
+                    const li = document.createElement('li');
+                    li.className = 'log-empty';
+                    li.textContent = 'Nessun giocatore attualmente connesso.';
+                    listEl.append(li);
+                    return;
+                }
+
+                for (const p of players) {
+                    const li = document.createElement('li');
+                    li.className = 'log-entry';
+                    li.style.display = 'flex';
+                    li.style.alignItems = 'center';
+                    li.style.justifyContent = 'space-between';
+                    li.style.padding = '8px 10px';
+                    li.style.background = 'rgba(255,255,255,0.02)';
+                    li.style.border = '1px solid rgba(255,255,255,0.05)';
+                    li.style.borderRadius = '6px';
+                    li.style.marginBottom = '6px';
+
+                    const infoDiv = document.createElement('div');
+                    infoDiv.style.display = 'flex';
+                    infoDiv.style.flexDirection = 'column';
+                    infoDiv.style.gap = '2px';
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.style.fontWeight = '700';
+                    nameSpan.style.color = '#edf3f8';
+                    nameSpan.textContent = '[' + p.id + '] ' + p.name;
+
+                    const metaSpan = document.createElement('span');
+                    metaSpan.style.fontSize = '10px';
+                    metaSpan.style.color = '#8ba2b5';
+                    metaSpan.textContent = (p.steamHex ? 'Hex: ' + p.steamHex : 'No Steam Hex') + (p.ping >= 0 ? ' • ' + p.ping + 'ms' : '');
+
+                    infoDiv.append(nameSpan, metaSpan);
+
+                    const selectBtn = document.createElement('button');
+                    selectBtn.className = 'quiet-button';
+                    selectBtn.style.padding = '4px 8px';
+                    selectBtn.style.fontSize = '11px';
+                    selectBtn.style.color = '#00e7c2';
+                    selectBtn.style.borderColor = 'rgba(0,231,194,0.4)';
+                    selectBtn.textContent = '🎯 Banna';
+                    selectBtn.onclick = () => selectPlayerForBan(p);
+
+                    li.append(infoDiv, selectBtn);
+                    listEl.append(li);
+                }
+            } catch (err) {
+                countEl.textContent = 'Errore';
+                listEl.replaceChildren();
+                const li = document.createElement('li');
+                li.className = 'log-empty';
+                li.textContent = 'Impossibile leggere i player: ' + err.message;
+                listEl.append(li);
+            } finally {
+                if (refreshBtn) refreshBtn.disabled = false;
+            }
+        }
+
+        // Compila automaticamente il form di ban cliccando su un giocatore
+        function selectPlayerForBan(player) {
+            if (!player) return;
+            const nameInput = document.getElementById('steamName');
+            const hexInput = document.getElementById('targetHex');
+            const ipInput = document.getElementById('targetIp');
+
+            if (nameInput) nameInput.value = player.name || '';
+            if (hexInput) hexInput.value = player.steamHex ? ('steam:' + player.steamHex) : '';
+            if (ipInput && player.endpoint && player.endpoint.includes('.')) {
+                ipInput.value = player.endpoint.split(':')[0];
+            }
+
+            // Evidenzia visivamente il campo durata
+            const durSelect = document.getElementById('banDuration');
+            if (durSelect) {
+                durSelect.focus();
+                durSelect.style.borderColor = '#00e7c2';
+                setTimeout(() => { durSelect.style.borderColor = '#2a3a4b'; }, 1500);
+            }
+        }
+
     </script>
 
 
@@ -1966,6 +2237,10 @@
                 <div class="field field-wide">
                     <label for="cfgTxadminToken">txAdmin API Token</label>
                     <input type="password" id="cfgTxadminToken" placeholder="Creabile da txAdmin > Admins > Manage Admins" autocomplete="off">
+                </div>
+                <div class="field field-wide" style="display:flex;align-items:center;gap:10px;margin-top:6px;">
+                    <button class="quiet-button" id="btnTestTxadmin" type="button" style="border-color:#00e7c2;color:#00e7c2;">🔗 Testa Connessione &amp; Rileva Server</button>
+                    <span id="txadminTestStatus" style="font-size:11px;color:#8ba2b5;">Non verificato</span>
                 </div>
             </div>
         </div>
@@ -2028,6 +2303,35 @@
             <button class="quiet-button" id="closeStaffDialog" type="button">Chiudi</button>
         </div>
     </dialog>
+
+    <!-- Modal Recupero Master Password / Username con Recovery Key -->
+    <dialog id="recoveryModal" style="background:#111923;border:1px solid rgba(0,231,194,0.4);border-radius:12px;color:#edf3f8;padding:24px;width:min(480px,92vw);box-shadow:0 20px 60px rgba(0,0,0,0.85);">
+        <h3 style="margin:0 0 8px;color:#00e7c2;font-size:18px;">🔑 Recupero Master - Sentinel Core</h3>
+        <p style="font-size:12px;color:#8ba2b5;margin:0 0 16px;line-height:1.4;">
+            Hai dimenticato le credenziali del Proprietario? Inserisci la <strong>Master Recovery Key</strong> generata al primo avvio per impostare un nuovo nome utente e password.
+        </p>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+            <div>
+                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Master Recovery Key</label>
+                <input type="text" id="recKeyInput" placeholder="SENTINEL-XXXX-XXXX-XXXX-XXXX" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#00e7c2;font-family:monospace;font-weight:bold;text-transform:uppercase;">
+            </div>
+            <div>
+                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Nuovo Nome Utente Owner</label>
+                <input type="text" id="recNewUsername" value="Owner" placeholder="Es. Owner" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#fff;">
+            </div>
+            <div>
+                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Nuova Password</label>
+                <input type="password" id="recNewPassword" placeholder="Almeno 4 caratteri" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#fff;">
+            </div>
+            <div id="recError" style="color:#ff5c5c;font-size:11px;display:none;"></div>
+            <div id="recSuccess" style="color:#00e7c2;font-size:11px;display:none;"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+                <button class="quiet-button" id="recCancelBtn" type="button">Annulla</button>
+                <button class="primary-button" id="recSubmitBtn" type="button">Reimposta Credenziali</button>
+            </div>
+        </div>
+    </dialog>
+
 </body>
 
 </html>

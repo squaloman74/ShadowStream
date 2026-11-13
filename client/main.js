@@ -7,7 +7,8 @@ const { getStaffToken } = require('./staff-authorization');
 const { notifyDiscordEvent } = require('./discord-notifier');
 const { getUpdateErrorMessage } = require('./update-errors');
 const authManager = require('./auth-manager');
-const configManager = require('./config-manager');
+const configManager = require('./config-manager');
+const txadminService = require('./txadmin-service');
 
 const electronDataDir = path.join(app.getPath('appData'), 'SentinelCore');
 fs.mkdirSync(electronDataDir, { recursive: true });
@@ -264,8 +265,13 @@ ipcMain.handle('auth:setup-owner', (_event, { username, password }) => {
         return { success: false, error: err.message };
     }
 });
-ipcMain.handle('auth:login', (_event, { username, password }) => {
-    return authManager.login(username, password);
+ipcMain.handle('auth:get-remembered', () => authManager.getRememberedSession());
+ipcMain.handle('auth:reset-owner', (_event, { recoveryKey, newUsername, newPassword }) => {
+    return authManager.resetOwnerWithRecoveryKey(recoveryKey, newUsername, newPassword);
+});
+ipcMain.handle('auth:get-recovery-info', () => authManager.getRecoveryKeyInfo());
+ipcMain.handle('auth:login', (_event, { username, password, rememberMe }) => {
+    return authManager.login(username, password, rememberMe);
 });
 ipcMain.handle('auth:logout', () => {
     authManager.endSession();
@@ -323,6 +329,33 @@ ipcMain.handle('config:save', (_event, config) => {
     }
 });
 
+
+// --- Integrazione txAdmin / FiveM ---
+ipcMain.handle('txadmin:test-connection', async (_event, { url, token }) => {
+    const user = authManager.getCurrentUser();
+    if (!user || user.role !== 'owner') {
+        return { success: false, error: 'Accesso negato: solo Owner può testare la connessione txAdmin.' };
+    }
+    return txadminService.testTxAdminConnection(url, token);
+});
+
+ipcMain.handle('txadmin:get-players', async () => {
+    const config = configManager.loadConfig();
+    if (!config.txadminEnabled || !config.txadminUrl) {
+        return { success: false, error: 'txAdmin non abilitato o URL non configurato.' };
+    }
+    return txadminService.getOnlinePlayers(config.txadminUrl, config.txadminToken);
+});
+
+ipcMain.handle('txadmin:get-server-info', async () => {
+    const config = configManager.loadConfig();
+    if (!config.txadminEnabled || !config.txadminUrl) {
+        return { success: false, enabled: false };
+    }
+    const info = await txadminService.testTxAdminConnection(config.txadminUrl, config.txadminToken);
+    return { ...info, enabled: true };
+});
+
 ipcMain.handle('get-security-status', async () => {
     try {
         const response = await fetch(statusUrl);
