@@ -1522,7 +1522,20 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            initLogin();
+            initLogin().catch(e => {
+                console.error('[DOMContentLoaded] initLogin fallita:', e);
+                // Forza schermata registrazione come fallback di sicurezza
+                const overlay = document.getElementById('loginOverlay');
+                const title = document.getElementById('loginTitle');
+                const subtitle = document.getElementById('loginSubtitle');
+                const btn = document.getElementById('loginBtn');
+                const emailInput = document.getElementById('loginEmail');
+                if (title) title.textContent = '👑 Registrazione Proprietario (Owner)';
+                if (subtitle) subtitle.textContent = 'Crea il tuo account Owner con email e password.';
+                if (btn) btn.textContent = 'Crea Account & Avvia Sentinel';
+                if (emailInput) emailInput.style.display = 'block';
+                if (overlay) overlay.classList.remove('hidden');
+            });
             initRememberedAuth();
             setTimeout(loadTxAdminPlayers, 1500);
             setInterval(loadTxAdminPlayers, 30000);
@@ -1708,7 +1721,14 @@
         }
 
         async function initLogin() {
-            const firstRun = await ipcRenderer.invoke('auth:is-first-run');
+            let firstRun = false;
+            try {
+                firstRun = await ipcRenderer.invoke('auth:is-first-run');
+            } catch (e) {
+                console.error('[initLogin] Errore auth:is-first-run:', e);
+                // Fallback: se IPC fallisce, mostra registrazione per sicurezza
+                firstRun = true;
+            }
             const overlay = document.getElementById('loginOverlay');
             const title = document.getElementById('loginTitle');
             const subtitle = document.getElementById('loginSubtitle');

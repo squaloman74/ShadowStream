@@ -51,6 +51,14 @@ function configureAutoUpdater() {
         return;
     }
 
+    // Forza URL aggiornamenti a Codeberg latest (override app-update.yml)
+    autoUpdater.setFeedURL({
+        provider: 'generic',
+        url: 'https://codeberg.org/thesqualoman1974/Sentinel_core/releases/download/latest/',
+        channel: 'beta'
+    });
+
+
     autoUpdater.allowPrerelease = true;
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = false;

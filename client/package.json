@@ -2,20 +2,21 @@
   "name": "sentinel-core-desktop",
   "version": "27.0.0-beta.3.0",
   "private": true,
-  "description": "Sentinel Core desktop security application",
+  "description": "Sentinel Core - Security & Integrity Suite for FiveM server management",
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
-    "dev": "wscript.exe start-hidden.vbs",
-    "dev:console": "node dev.js",
     "build:win": "electron-builder --win nsis --x64",
-    "publish:win": "electron-builder --win nsis --x64 --publish always"
+    "start": "electron ."
   },
   "build": {
     "appId": "it.shadowstream.sentinelcore",
     "productName": "Sentinel Core",
     "asar": true,
     "generateUpdatesFilesForAllChannels": true,
+    "directories": {
+      "output": "../sentinel-core-release",
+      "buildResources": "build"
+    },
     "files": [
       "main.js",
       "index.html",
@@ -31,30 +32,18 @@
       {
         "from": "../assets",
         "to": "assets",
-        "filter": [
-          "logo.png",
-          "icon.ico"
-        ]
+        "filter": ["logo.png", "icon.ico"]
       },
       {
         "from": "../security",
         "to": "security",
-        "filter": [
-          "index.js",
-          "config.js",
-          "server.js",
-          "background-daemon.js",
-          "services/**/*"
-        ]
+        "filter": ["index.js", "config.js", "server.js", "background-daemon.js", "services/**/*"]
       },
       {
         "from": "../security/node_modules",
         "to": "security/node_modules"
       }
     ],
-    "directories": {
-      "output": "../sentinel-core-release"
-    },
     "win": {
       "target": "nsis",
       "icon": "../assets/icon.ico",
@@ -69,15 +58,17 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://codeberg.org/thesqualoman1974/Sentinel_core/releases/download/latest/"
+        "url": "https://codeberg.org/thesqualoman1974/Sentinel_core/releases/download/latest/",
+        "channel": "beta"
       }
-    ]
-  },
-  "devDependencies": {
-    "electron": "^30.0.0",
-    "electron-builder": "^26.18.0"
+    ],
+    "electronVersion": "30.5.1"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^30.5.1",
+    "electron-builder": "^26.18.0"
   }
 }
