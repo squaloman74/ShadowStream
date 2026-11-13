@@ -8,7 +8,8 @@ const { notifyDiscordEvent } = require('./discord-notifier');
 const { getUpdateErrorMessage } = require('./update-errors');
 const authManager = require('./auth-manager');
 const configManager = require('./config-manager');
-const txadminService = require('./txadmin-service');
+const txadminService = require('./txadmin-service');
+const emailService = require('./email-service');
 
 const electronDataDir = path.join(app.getPath('appData'), 'SentinelCore');
 fs.mkdirSync(electronDataDir, { recursive: true });
@@ -266,13 +267,53 @@ ipcMain.handle('updates:install', () => installDownloadedUpdate());
 
 // --- Autenticazione locale & Ruoli (RBAC) ---
 ipcMain.handle('auth:is-first-run', () => authManager.isFirstRun());
-ipcMain.handle('auth:setup-owner', (_event, { username, password, email }) => {
+ipcMain.handle('auth:setup-owner', async (_event, { username, password, email }) => {
     try {
-        return authManager.setupOwner(username, password, email);
+        const result = authManager.setupOwner(username, password, email);
+        if (result && result.success) {
+            // Spedisci email reale di conferma all'indirizzo registrato (in background)
+            emailService.sendRegistrationConfirmation(email, username, password).catch(err => {
+                console.error('[Main] Errore invio email conferma registrazione:', err);
+            });
+        }
+        return result;
     } catch (err) {
         return { success: false, error: err.message };
     }
 });
+ipcMain.handle('auth:request-reset-otp', async (_event, { email }) => {
+    try {
+        const res = authManager.requestPasswordResetOtp(email);
+        if (!res.success) return res;
+
+        // Invia codice OTP tramite email reale
+        const mailRes = await emailService.sendPasswordResetCode(res.email, res.code);
+        if (!mailRes.success) {
+            return { success: false, error: 'Impossibile inviare l\'email con il codice: ' + mailRes.error };
+        }
+
+        return {
+            success: true,
+            message: 'Codice di verifica a 6 cifre inviato a ' + res.email + '. Controlla la tua casella di posta.'
+        };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
+ipcMain.handle('auth:verify-otp-and-reset', async (_event, { email, code, newPassword }) => {
+    try {
+        const res = authManager.verifyOtpAndResetPassword(email, code, newPassword);
+        if (res.success) {
+            // Invia notifica di avvenuta modifica
+            emailService.sendPasswordChangedNotification(res.email, res.username).catch(() => {});
+        }
+        return res;
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
 ipcMain.handle('auth:reset-with-email', (_event, { email, newPassword }) => {
     return authManager.resetOwnerWithEmail(email, newPassword);
 });

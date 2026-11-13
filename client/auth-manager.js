@@ -175,33 +175,78 @@ function clearRememberedSession() {
 /**
  * Recupero e Reimpostazione Password tramite Email Registrata
  */
-function resetOwnerWithEmail(email, newPassword) {
-    const cleanEmail = (email || '').trim().toLowerCase();
+// Cache OTP in memoria per il recupero password via email: { email: { code, expiresAt, username } }
+const otpCache = new Map();
 
+/**
+ * Richiede invio codice OTP via email per reimpostare la password
+ */
+function requestPasswordResetOtp(email) {
+    const cleanEmail = (email || '').trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
         return { success: false, error: 'Inserisci un indirizzo email valido.' };
+    }
+
+    const vault = loadVault();
+    const owner = vault.users.find(u => u.role === 'owner');
+    if (!owner) {
+        return { success: false, error: 'Nessun account Proprietario registrato su questo sistema.' };
+    }
+
+    const registeredEmail = (owner.email || vault.ownerEmail || '').trim().toLowerCase();
+    if (cleanEmail !== registeredEmail) {
+        return { success: false, error: 'L\'email inserita non corrisponde a quella registrata per l\'Owner.' };
+    }
+
+    // Genera codice a 6 cifre
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = Date.now() + 15 * 60 * 1000; // valido 15 minuti
+
+    otpCache.set(cleanEmail, { code, expiresAt, username: owner.username });
+
+    return {
+        success: true,
+        code,
+        email: cleanEmail,
+        username: owner.username
+    };
+}
+
+/**
+ * Verifica il codice OTP e reimposta la password dell'Owner
+ */
+function verifyOtpAndResetPassword(email, otpCode, newPassword) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanCode = (otpCode || '').trim();
+
+    if (!cleanEmail || !cleanCode) {
+        return { success: false, error: 'Email e codice di verifica sono richiesti.' };
     }
     if (!newPassword || newPassword.length < 4) {
         return { success: false, error: 'La nuova password deve contenere almeno 4 caratteri.' };
     }
 
+    const cached = otpCache.get(cleanEmail);
+    if (!cached) {
+        return { success: false, error: 'Nessun codice richiesto per questa email o codice scaduto. Richiedine uno nuovo.' };
+    }
+
+    if (Date.now() > cached.expiresAt) {
+        otpCache.delete(cleanEmail);
+        return { success: false, error: 'Il codice di verifica è scaduto (validità 15 minuti). Richiedine uno nuovo.' };
+    }
+
+    if (cached.code !== cleanCode) {
+        return { success: false, error: 'Codice di verifica non corretto. Ricontrolla l\'email ricevuta.' };
+    }
+
+    // Codice valido! Aggiorna la password nel vault
     const vault = loadVault();
     const owner = vault.users.find(u => u.role === 'owner');
-
     if (!owner) {
-        return { success: false, error: 'Nessun account Proprietario trovato nel sistema.' };
+        return { success: false, error: 'Account Proprietario non trovato.' };
     }
 
-    const registeredEmail = (owner.email || vault.ownerEmail || '').trim().toLowerCase();
-    if (!registeredEmail) {
-        return { success: false, error: 'Nessuna email registrata per l\'account Proprietario.' };
-    }
-
-    if (cleanEmail !== registeredEmail) {
-        return { success: false, error: 'L\'email inserita non corrisponde a quella associata al Proprietario.' };
-    }
-
-    // Email verificata con successo! Aggiorna la password
     const newSalt = crypto.randomBytes(SALT_BYTES).toString('hex');
     const newHash = hashPassword(newPassword, newSalt);
 
@@ -211,12 +256,18 @@ function resetOwnerWithEmail(email, newPassword) {
 
     saveVault(vault);
     clearRememberedSession();
+    otpCache.delete(cleanEmail);
 
     return {
         success: true,
         message: 'Password Proprietario reimpostata con successo! Ora puoi accedere.',
-        username: owner.username
+        username: owner.username,
+        email: cleanEmail
     };
+}
+
+function resetOwnerWithEmail(email, newPassword) {
+    return verifyOtpAndResetPassword(email, '', newPassword);
 }
 
 /**
@@ -393,6 +444,8 @@ module.exports = {
     getRememberedSession,
     clearRememberedSession,
     resetOwnerWithEmail,
+    requestPasswordResetOtp,
+    verifyOtpAndResetPassword,
     resetToFirstRun,
     listStaff,
     addStaff,

@@ -26,18 +26,28 @@
       "auth-manager.js",
       "config-manager.js",
       "package.json",
-      "txadmin-service.js"
+      "txadmin-service.js",
+      "email-service.js"
     ],
     "extraResources": [
       {
         "from": "../assets",
         "to": "assets",
-        "filter": ["logo.png", "icon.ico"]
+        "filter": [
+          "logo.png",
+          "icon.ico"
+        ]
       },
       {
         "from": "../security",
         "to": "security",
-        "filter": ["index.js", "config.js", "server.js", "background-daemon.js", "services/**/*"]
+        "filter": [
+          "index.js",
+          "config.js",
+          "server.js",
+          "background-daemon.js",
+          "services/**/*"
+        ]
       },
       {
         "from": "../security/node_modules",
@@ -65,7 +75,8 @@
     "electronVersion": "30.5.1"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "nodemailer": "^10.5.0"
   },
   "devDependencies": {
     "electron": "^30.5.1",

@@ -632,21 +632,41 @@
     <div id="loginOverlay">
         <div class="login-box">
             <img src="../assets/logo.png" alt="Sentinel Core">
-            <h2 id="loginTitle">Accesso Staff Sentinel</h2>
-            <p id="loginSubtitle">Inserisci le tue credenziali per accedere.</p>
-            <input type="text" id="loginUsername" placeholder="Nome utente" autocomplete="username" style="letter-spacing:normal;text-align:left;margin-bottom:10px;">
-            <input type="email" id="loginEmail" placeholder="Email di sicurezza (per recupero password)" autocomplete="email" style="display:none;letter-spacing:normal;text-align:left;margin-bottom:10px;">
-            <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" autofocus>
-            <div class="login-error" id="loginError"></div>
-            
-            <div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 14px;font-size:11px;color:#8ba2b5;">
-                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-                    <input type="checkbox" id="rememberMeCheck" style="accent-color:#00e7c2;cursor:pointer;">
-                    <span>Ricordami su questo PC</span>
-                </label>
-                <button type="button" id="forgotPwdBtn" style="background:none;border:none;color:#00e7c2;cursor:pointer;font-size:11px;padding:0;text-decoration:underline;">Recupera Master</button>
+
+            <!-- === PANNELLO REGISTRAZIONE (default) === -->
+            <div id="regPanel">
+                <h2>👑 Registrati</h2>
+                <p style="color:var(--muted);font-size:12px;margin-bottom:18px;line-height:1.5;">Crea il tuo account Owner per gestire Sentinel Core.<br>Riceverai un'email di conferma con le tue credenziali.</p>
+                <input type="text" id="regUsername" placeholder="Nome utente (es. Owner)" autocomplete="username" style="letter-spacing:normal;text-align:left;margin-bottom:10px;">
+                <input type="email" id="regEmail" placeholder="La tua email (per recupero password)" autocomplete="email" style="letter-spacing:normal;text-align:left;margin-bottom:10px;">
+                <input type="password" id="regPassword" placeholder="Scegli una password (min. 4 caratteri)" autocomplete="new-password" style="margin-bottom:10px;">
+                <div class="login-error" id="regError"></div>
+                <button class="primary-button" id="regBtn" type="button">✅ Registrati</button>
+                <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);text-align:center;">
+                    <span style="color:#8ba2b5;font-size:12px;">Sei già registrato? </span>
+                    <button type="button" id="switchToLoginBtn" style="background:none;border:none;color:#00e7c2;cursor:pointer;font-size:12px;font-weight:700;padding:0;text-decoration:underline;">Accedi →</button>
+                </div>
             </div>
-            <button class="primary-button" id="loginBtn" type="button">Accedi</button>
+
+            <!-- === PANNELLO LOGIN (nascosto di default) === -->
+            <div id="loginPanel" style="display:none;">
+                <h2>🔒 Accesso Staff Sentinel</h2>
+                <p style="color:var(--muted);font-size:12px;margin-bottom:18px;">Inserisci le tue credenziali per accedere.</p>
+                <input type="text" id="loginUsername" placeholder="Nome utente" autocomplete="username" style="letter-spacing:normal;text-align:left;margin-bottom:10px;">
+                <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" style="margin-bottom:10px;">
+                <div class="login-error" id="loginError"></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 14px;font-size:11px;color:#8ba2b5;">
+                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                        <input type="checkbox" id="rememberMeCheck" style="accent-color:#00e7c2;cursor:pointer;">
+                        <span>Ricordami su questo PC</span>
+                    </label>
+                    <button type="button" id="forgotPwdBtn" onclick="openRecoveryModalExplicit()" style="background:none;border:none;color:#00e7c2;cursor:pointer;font-size:11px;padding:0;text-decoration:underline;">Password dimenticata?</button>
+                </div>
+                <button class="primary-button" id="loginBtn" type="button">Accedi</button>
+                <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);text-align:center;">
+                    <button type="button" id="switchToRegBtn" style="background:none;border:none;color:#8ba2b5;cursor:pointer;font-size:12px;padding:0;text-decoration:underline;">← Torna alla registrazione</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1721,39 +1741,12 @@
         }
 
         async function initLogin() {
-            let firstRun = false;
-            try {
-                firstRun = await ipcRenderer.invoke('auth:is-first-run');
-            } catch (e) {
-                console.error('[initLogin] Errore auth:is-first-run:', e);
-                // Fallback: se IPC fallisce, mostra registrazione per sicurezza
-                firstRun = true;
-            }
             const overlay = document.getElementById('loginOverlay');
-            const title = document.getElementById('loginTitle');
-            const subtitle = document.getElementById('loginSubtitle');
-            const btn = document.getElementById('loginBtn');
-            const userInput = document.getElementById('loginUsername');
-            const passInput = document.getElementById('loginPassword');
-            const errorEl = document.getElementById('loginError');
+            const regPanel = document.getElementById('regPanel');
+            const loginPanel = document.getElementById('loginPanel');
 
-            const emailInput = document.getElementById('loginEmail');
-            const rememberContainer = document.getElementById('rememberMeCheck')?.closest('div');
-
-            if (firstRun) {
-                title.textContent = '👑 Registrazione Proprietario (Owner)';
-                subtitle.textContent = 'Primo avvio di Sentinel Core: crea il tuo account Owner, inserisci la tua email di sicurezza e imposta la password master.';
-                userInput.value = 'Owner';
-                userInput.placeholder = 'Nome utente Owner';
-                if (emailInput) {
-                    emailInput.style.display = 'block';
-                    emailInput.placeholder = 'La tua email (per recupero password)';
-                }
-                if (rememberContainer) rememberContainer.style.display = 'none';
-                btn.textContent = 'Crea Account & Avvia Sentinel';
-            } else {
-                if (emailInput) emailInput.style.display = 'none';
-                if (rememberContainer) rememberContainer.style.display = 'flex';
+            // Check sessione attiva
+            try {
                 const hasSession = await ipcRenderer.invoke('auth:check-session');
                 if (hasSession) {
                     const currentUser = await ipcRenderer.invoke('auth:get-current-user');
@@ -1764,63 +1757,106 @@
                         return;
                     }
                 }
-                title.textContent = '🔒 Accesso Staff Sentinel';
-                subtitle.textContent = 'Inserisci username e password del tuo account staff.';
-                btn.textContent = 'Accedi';
+            } catch(e) { console.error('[initLogin] session check failed:', e); }
+
+            // Check primo avvio
+            let firstRun = false;
+            try {
+                firstRun = await ipcRenderer.invoke('auth:is-first-run');
+            } catch(e) {
+                console.error('[initLogin] is-first-run failed:', e);
+                firstRun = true;
             }
 
+            // Mostra sempre overlay
             overlay.classList.remove('hidden');
 
-            async function doLogin() {
-                const username = userInput.value.trim();
-                const password = passInput.value;
-                if (!username) {
-                    errorEl.textContent = 'Inserisci il nome utente.';
-                    userInput.focus();
-                    return;
-                }
-                if (!password || password.length < 4) {
-                    errorEl.textContent = 'La password deve contenere almeno 4 caratteri.';
-                    passInput.focus();
-                    return;
-                }
-                btn.disabled = true;
-                errorEl.textContent = '';
-
-                if (firstRun) {
-                    const email = document.getElementById('loginEmail')?.value.trim();
-                    if (!email || !email.includes('@')) {
-                        errorEl.textContent = 'Inserisci un indirizzo email valido per la sicurezza.';
-                        document.getElementById('loginEmail')?.focus();
-                        btn.disabled = false;
-                        return;
-                    }
-                    const res = await ipcRenderer.invoke('auth:setup-owner', { username, password, email });
-                    if (res.success) {
-                        applyRbacUi(res.user);
-                        overlay.classList.add('hidden');
-                        resetAutoLock();
-                    } else {
-                        errorEl.textContent = res.error || 'Errore durante la configurazione iniziale.';
-                    }
-                } else {
-                    const rememberMe = document.getElementById('rememberMeCheck')?.checked || false;
-            const res = await ipcRenderer.invoke('auth:login', { username, password, rememberMe });
-                    if (res.success) {
-                        applyRbacUi(res.user);
-                        overlay.classList.add('hidden');
-                        resetAutoLock();
-                    } else {
-                        errorEl.textContent = res.error || 'Credenziali errate.';
-                    }
-                }
-                btn.disabled = false;
-                passInput.value = '';
+            // Se non è primo avvio, mostra direttamente il pannello login
+            if (!firstRun) {
+                regPanel.style.display = 'none';
+                loginPanel.style.display = 'block';
+                document.getElementById('loginUsername').focus();
+            } else {
+                regPanel.style.display = 'block';
+                loginPanel.style.display = 'none';
+                document.getElementById('regUsername').value = 'Owner';
+                document.getElementById('regUsername').focus();
             }
 
-            btn.onclick = doLogin;
-            userInput.onkeydown = (e) => { if (e.key === 'Enter') passInput.focus(); };
-            passInput.onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
+            // Switch tra pannelli
+            document.getElementById('switchToLoginBtn').onclick = () => {
+                regPanel.style.display = 'none';
+                loginPanel.style.display = 'block';
+                document.getElementById('loginUsername').focus();
+            };
+            document.getElementById('switchToRegBtn').onclick = () => {
+                loginPanel.style.display = 'none';
+                regPanel.style.display = 'block';
+                document.getElementById('regUsername').focus();
+            };
+
+            // ===== REGISTRAZIONE =====
+            async function doRegister() {
+                const username = document.getElementById('regUsername').value.trim();
+                const email = document.getElementById('regEmail').value.trim();
+                const password = document.getElementById('regPassword').value;
+                const errorEl = document.getElementById('regError');
+                errorEl.textContent = '';
+
+                if (!username) { errorEl.textContent = 'Inserisci un nome utente.'; return; }
+                if (!email || !email.includes('@')) { errorEl.textContent = 'Inserisci un indirizzo email valido.'; return; }
+                if (!password || password.length < 4) { errorEl.textContent = 'La password deve contenere almeno 4 caratteri.'; return; }
+
+                const btn = document.getElementById('regBtn');
+                btn.disabled = true;
+                btn.textContent = 'Registrazione in corso...';
+
+                const res = await ipcRenderer.invoke('auth:setup-owner', { username, password, email });
+                if (res.success) {
+                    applyRbacUi(res.user);
+                    overlay.classList.add('hidden');
+                    resetAutoLock();
+                } else {
+                    errorEl.textContent = res.error || 'Errore durante la registrazione.';
+                    btn.disabled = false;
+                    btn.textContent = '✅ Registrati';
+                }
+            }
+
+            document.getElementById('regBtn').onclick = doRegister;
+            document.getElementById('regPassword').onkeydown = (e) => { if (e.key === 'Enter') doRegister(); };
+            document.getElementById('regUsername').onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('regEmail').focus(); };
+            document.getElementById('regEmail').onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('regPassword').focus(); };
+
+            // ===== LOGIN =====
+            async function doLogin() {
+                const username = document.getElementById('loginUsername').value.trim();
+                const password = document.getElementById('loginPassword').value;
+                const errorEl = document.getElementById('loginError');
+                errorEl.textContent = '';
+
+                if (!username) { errorEl.textContent = 'Inserisci il nome utente.'; return; }
+                if (!password || password.length < 4) { errorEl.textContent = 'La password deve contenere almeno 4 caratteri.'; return; }
+
+                const btn = document.getElementById('loginBtn');
+                btn.disabled = true;
+
+                const rememberMe = document.getElementById('rememberMeCheck')?.checked || false;
+                const res = await ipcRenderer.invoke('auth:login', { username, password, rememberMe });
+                if (res.success) {
+                    applyRbacUi(res.user);
+                    overlay.classList.add('hidden');
+                    resetAutoLock();
+                } else {
+                    errorEl.textContent = res.error || 'Credenziali errate.';
+                }
+                btn.disabled = false;
+                document.getElementById('loginPassword').value = '';
+            }
+
+            document.getElementById('loginBtn').onclick = doLogin;
+            document.getElementById('loginUsername').onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('loginPassword').focus(); };
+            document.getElementById('loginPassword').onkeydown = (e) => { if (e.key === 'Enter') doLogin(); };
         }
 
         // ========== GESTIONE STAFF (RBAC DIALOG) ==========
@@ -2010,70 +2046,157 @@
             });
         }
 
-        // Recupero Master con Recovery Key
+        // Recupero Password tramite Email con Codice OTP a 2 passaggi
         const forgotPwdBtn = document.getElementById('forgotPwdBtn');
         const recoveryModal = document.getElementById('recoveryModal');
         const recCancelBtn = document.getElementById('recCancelBtn');
+        const recCancelBtn2 = document.getElementById('recCancelBtn2');
+        const recSendCodeBtn = document.getElementById('recSendCodeBtn');
+        const recBackToStep1Btn = document.getElementById('recBackToStep1Btn');
         const recSubmitBtn = document.getElementById('recSubmitBtn');
+
+        let currentResetEmail = '';
+
+        
+        window.openRecoveryModalExplicit = function() {
+            console.log('[RECOVERY] Apertura modale richiesta...');
+            const modal = document.getElementById('recoveryModal');
+            if (modal) {
+                resetRecoveryModal();
+                try {
+                    modal.showModal();
+                } catch(e) {
+                    console.warn('[RECOVERY] showModal fallito, uso display block:', e);
+                    modal.style.display = 'block';
+                }
+            } else {
+                console.error('[RECOVERY] recoveryModal non trovato!');
+            }
+        };
+
+        function resetRecoveryModal() {
+            document.getElementById('recStep1').style.display = 'flex';
+            document.getElementById('recStep2').style.display = 'none';
+            document.getElementById('recStep1Error').style.display = 'none';
+            document.getElementById('recStep2Error').style.display = 'none';
+            document.getElementById('recSuccess').style.display = 'none';
+            document.getElementById('recOtpInput').value = '';
+            document.getElementById('recNewPassword').value = '';
+            recSendCodeBtn.disabled = false;
+            recSendCodeBtn.textContent = 'Invia Codice via Email';
+            recSubmitBtn.disabled = false;
+            recSubmitBtn.textContent = 'Conferma & Reimposta';
+        }
 
         if (forgotPwdBtn && recoveryModal) {
             forgotPwdBtn.addEventListener('click', () => {
-                document.getElementById('recError').style.display = 'none';
-                document.getElementById('recSuccess').style.display = 'none';
-                document.getElementById('recKeyInput').value = '';
-                document.getElementById('recNewPassword').value = '';
+                resetRecoveryModal();
                 recoveryModal.showModal();
             });
-            recCancelBtn.addEventListener('click', () => recoveryModal.close());
-            recSubmitBtn.addEventListener('click', async () => {
-                const email = document.getElementById('recEmailInput').value.trim();
-                const pwd = document.getElementById('recNewPassword').value;
-                const errDiv = document.getElementById('recError');
-                const succDiv = document.getElementById('recSuccess');
 
-                errDiv.style.display = 'none';
-                succDiv.style.display = 'none';
+            if (recCancelBtn) recCancelBtn.addEventListener('click', () => recoveryModal.close());
+            if (recCancelBtn2) recCancelBtn2.addEventListener('click', () => recoveryModal.close());
 
-                if (!email || !pwd) {
-                    errDiv.textContent = 'Inserisci l'email e la nuova password.';
-                    errDiv.style.display = 'block';
-                    return;
-                }
-                if (pwd.length < 4) {
-                    errDiv.textContent = 'La password deve avere almeno 4 caratteri.';
-                    errDiv.style.display = 'block';
-                    return;
-                }
+            if (recBackToStep1Btn) {
+                recBackToStep1Btn.addEventListener('click', () => {
+                    document.getElementById('recStep1').style.display = 'flex';
+                    document.getElementById('recStep2').style.display = 'none';
+                });
+            }
 
-                recSubmitBtn.disabled = true;
-                recSubmitBtn.textContent = 'Verifica in corso...';
+            // Step 1: Richiesta codice OTP via email
+            if (recSendCodeBtn) {
+                recSendCodeBtn.addEventListener('click', async () => {
+                    const email = document.getElementById('recEmailInput').value.trim();
+                    const err1 = document.getElementById('recStep1Error');
+                    err1.style.display = 'none';
 
-                try {
-                    const res = await ipcRenderer.invoke('auth:reset-with-email', {
-                        email: email,
-                        newPassword: pwd
-                    });
-
-                    if (res.success) {
-                        succDiv.innerHTML = '✅ ' + res.message;
-                        succDiv.style.display = 'block';
-                        setTimeout(() => {
-                            recoveryModal.close();
-                            document.getElementById('loginUsername').value = res.username || 'Owner';
-                            document.getElementById('loginPassword').value = pwd;
-                        }, 2000);
-                    } else {
-                        errDiv.textContent = res.error || 'Errore durante il recupero.';
-                        errDiv.style.display = 'block';
+                    if (!email || !email.includes('@')) {
+                        err1.textContent = 'Inserisci un indirizzo email valido.';
+                        err1.style.display = 'block';
+                        return;
                     }
-                } catch (e) {
-                    errDiv.textContent = 'Errore di comunicazione: ' + e.message;
-                    errDiv.style.display = 'block';
-                } finally {
-                    recSubmitBtn.disabled = false;
-                    recSubmitBtn.textContent = 'Reimposta Password';
-                }
-            });
+
+                    recSendCodeBtn.disabled = true;
+                    recSendCodeBtn.textContent = 'Invio in corso...';
+
+                    try {
+                        const res = await ipcRenderer.invoke('auth:request-reset-otp', { email });
+                        if (res.success) {
+                            currentResetEmail = email;
+                            document.getElementById('recTargetEmailSpan').textContent = email;
+                            document.getElementById('recStep1').style.display = 'none';
+                            document.getElementById('recStep2').style.display = 'flex';
+                            document.getElementById('recOtpInput').focus();
+                        } else {
+                            err1.textContent = res.error || 'Errore durante l\'invio del codice.';
+                            err1.style.display = 'block';
+                        }
+                    } catch (e) {
+                        err1.textContent = 'Errore di comunicazione: ' + e.message;
+                        err1.style.display = 'block';
+                    } finally {
+                        recSendCodeBtn.disabled = false;
+                        recSendCodeBtn.textContent = 'Invia Codice via Email';
+                    }
+                });
+            }
+
+            // Step 2: Verifica codice OTP e imposta nuova password
+            if (recSubmitBtn) {
+                recSubmitBtn.addEventListener('click', async () => {
+                    const code = document.getElementById('recOtpInput').value.trim();
+                    const pwd = document.getElementById('recNewPassword').value;
+                    const err2 = document.getElementById('recStep2Error');
+                    const succ = document.getElementById('recSuccess');
+
+                    err2.style.display = 'none';
+                    succ.style.display = 'none';
+
+                    if (!code || code.length !== 6) {
+                        err2.textContent = 'Inserisci il codice di verifica a 6 cifre.';
+                        err2.style.display = 'block';
+                        return;
+                    }
+                    if (!pwd || pwd.length < 4) {
+                        err2.textContent = 'La nuova password deve avere almeno 4 caratteri.';
+                        err2.style.display = 'block';
+                        return;
+                    }
+
+                    recSubmitBtn.disabled = true;
+                    recSubmitBtn.textContent = 'Verifica in corso...';
+
+                    try {
+                        const res = await ipcRenderer.invoke('auth:verify-otp-and-reset', {
+                            email: currentResetEmail,
+                            code: code,
+                            newPassword: pwd
+                        });
+
+                        if (res.success) {
+                            succ.innerHTML = '✅ ' + res.message;
+                            succ.style.display = 'block';
+                            setTimeout(() => {
+                                recoveryModal.close();
+                                document.getElementById('loginUsername').value = res.username || 'Owner';
+                                document.getElementById('loginPassword').value = pwd;
+                                document.getElementById('loginError').style.color = '#00e7c2';
+                                document.getElementById('loginError').textContent = 'Password reimpostata con successo! Accedi ora.';
+                            }, 2000);
+                        } else {
+                            err2.textContent = res.error || 'Codice non valido o scaduto.';
+                            err2.style.display = 'block';
+                        }
+                    } catch (e) {
+                        err2.textContent = 'Errore: ' + e.message;
+                        err2.style.display = 'block';
+                    } finally {
+                        recSubmitBtn.disabled = false;
+                        recSubmitBtn.textContent = 'Conferma & Reimposta';
+                    }
+                });
+            }
         }
 
         // Test Connessione txAdmin & Rileva Nome Server (in Impostazioni)
@@ -2345,26 +2468,47 @@
         </div>
     </dialog>
 
-    <!-- Modal Recupero Master Password / Username con Recovery Key -->
-    <dialog id="recoveryModal" style="background:#111923;border:1px solid rgba(0,231,194,0.4);border-radius:12px;color:#edf3f8;padding:24px;width:min(480px,92vw);box-shadow:0 20px 60px rgba(0,0,0,0.85);">
-        <h3 style="margin:0 0 8px;color:#00e7c2;font-size:18px;">📧 Recupero Password tramite Email</h3>
-        <p style="font-size:12px;color:#8ba2b5;margin:0 0 16px;line-height:1.4;">
-            Inserisci l'indirizzo <strong>Email registrato come Proprietario</strong> di Sentinel Core per impostare una nuova password.
+    <!-- Modal Recupero Master Password via Email con Codice OTP -->
+    <dialog id="recoveryModal" style="position:fixed;top:50%;left:50%;transform:translate(-50%, -50%);z-index:999999;background:#111923;border:1px solid rgba(0,231,194,0.4);border-radius:12px;color:#edf3f8;padding:24px;width:min(480px,92vw);box-shadow:0 20px 60px rgba(0,0,0,0.85);">
+        <h3 style="margin:0 0 8px;color:#00e7c2;font-size:18px;">📧 Reimposta Password tramite Email</h3>
+        <p style="font-size:12px;color:#8ba2b5;margin:0 0 16px;line-height:1.4;" id="recSubtitle">
+            Inserisci l'<strong>Email del Proprietario</strong>: ti invieremo un codice di verifica a 6 cifre per impostare la nuova password.
         </p>
-        <div style="display:flex;flex-direction:column;gap:12px;">
+
+        <!-- STEP 1: Inserisci Email -->
+        <div id="recStep1" style="display:flex;flex-direction:column;gap:12px;">
             <div>
-                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Email Proprietario Registrata</label>
+                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Email Registrata</label>
                 <input type="email" id="recEmailInput" placeholder="es. tuoindirizzo@email.com" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#00e7c2;">
+            </div>
+            <div id="recStep1Error" style="color:#ff5c5c;font-size:11px;display:none;"></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+                <button class="quiet-button" id="recCancelBtn" type="button">Annulla</button>
+                <button class="primary-button" id="recSendCodeBtn" type="button">Invia Codice via Email</button>
+            </div>
+        </div>
+
+        <!-- STEP 2: Inserisci Codice + Nuova Password -->
+        <div id="recStep2" style="display:none;flex-direction:column;gap:12px;">
+            <div style="background:#0c131c;border-left:3px solid #00e7c2;padding:10px 12px;border-radius:4px;font-size:12px;color:#8ba2b5;">
+                Abbiamo inviato un codice a <strong id="recTargetEmailSpan" style="color:#00e7c2;"></strong>. Controlla la casella di posta (anche Spam).
+            </div>
+            <div>
+                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Codice di Verifica (6 cifre)</label>
+                <input type="text" id="recOtpInput" placeholder="123456" maxlength="6" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#00e7c2;font-size:18px;letter-spacing:6px;text-align:center;">
             </div>
             <div>
                 <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Nuova Password Desiderata</label>
                 <input type="password" id="recNewPassword" placeholder="Almeno 4 caratteri" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#fff;">
             </div>
-            <div id="recError" style="color:#ff5c5c;font-size:11px;display:none;"></div>
-            <div id="recSuccess" style="color:#00e7c2;font-size:11px;display:none;"></div>
-            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
-                <button class="quiet-button" id="recCancelBtn" type="button">Annulla</button>
-                <button class="primary-button" id="recSubmitBtn" type="button">Reimposta Password</button>
+            <div id="recStep2Error" style="color:#ff5c5c;font-size:11px;display:none;"></div>
+            <div id="recSuccess" style="color:#00e7c2;font-size:12px;display:none;padding:8px;background:rgba(0,231,194,0.08);border-radius:6px;"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+                <button class="quiet-button" id="recBackToStep1Btn" type="button" style="font-size:11px;">← Cambia email</button>
+                <div style="display:flex;gap:8px;">
+                    <button class="quiet-button" id="recCancelBtn2" type="button">Annulla</button>
+                    <button class="primary-button" id="recSubmitBtn" type="button">Conferma & Reimposta</button>
+                </div>
             </div>
         </div>
     </dialog>
