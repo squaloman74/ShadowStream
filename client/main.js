@@ -258,12 +258,18 @@ ipcMain.handle('updates:install', () => installDownloadedUpdate());
 
 // --- Autenticazione locale & Ruoli (RBAC) ---
 ipcMain.handle('auth:is-first-run', () => authManager.isFirstRun());
-ipcMain.handle('auth:setup-owner', (_event, { username, password }) => {
+ipcMain.handle('auth:setup-owner', (_event, { username, password, email }) => {
     try {
-        return authManager.setupOwner(username, password);
+        return authManager.setupOwner(username, password, email);
     } catch (err) {
         return { success: false, error: err.message };
     }
+});
+ipcMain.handle('auth:reset-with-email', (_event, { email, newPassword }) => {
+    return authManager.resetOwnerWithEmail(email, newPassword);
+});
+ipcMain.handle('auth:reset-to-first-run', () => {
+    return authManager.resetToFirstRun();
 });
 ipcMain.handle('auth:get-remembered', () => authManager.getRememberedSession());
 ipcMain.handle('auth:reset-owner', (_event, { recoveryKey, newUsername, newPassword }) => {

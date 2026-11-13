@@ -13,7 +13,6 @@ const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minuti di inattività
 const vaultDir = path.join(process.env.APPDATA || require('os').homedir(), 'ShadowStream', 'security');
 const usersVaultPath = path.join(vaultDir, 'users.vault');
 const rememberedSessionPath = path.join(vaultDir, 'session.auth');
-const legacyVaultPath = path.join(vaultDir, 'vault.auth');
 
 const VALID_ROLES = ['owner', 'admin', 'moderator', 'helper'];
 
@@ -24,58 +23,18 @@ function ensureDir() {
     fs.mkdirSync(vaultDir, { recursive: true });
 }
 
-function generateRecoveryKey() {
-    const raw = crypto.randomBytes(16).toString('hex').toUpperCase();
-    return `SENTINEL-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}`;
-}
-
 function loadVault() {
     ensureDir();
-    let data = { version: 3, users: [], recoveryHash: null, recoverySalt: null };
     if (fs.existsSync(usersVaultPath)) {
         try {
             const raw = fs.readFileSync(usersVaultPath, 'utf8');
             const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed.users)) data = parsed;
+            if (Array.isArray(parsed.users)) return parsed;
         } catch (e) {
             console.error('[Auth] Errore lettura users.vault:', e.message);
         }
-    } else if (fs.existsSync(legacyVaultPath)) {
-        try {
-            const oldVault = JSON.parse(fs.readFileSync(legacyVaultPath, 'utf8'));
-            if (oldVault.hash && oldVault.salt) {
-                data = {
-                    version: 3,
-                    users: [
-                        {
-                            username: 'Owner',
-                            role: 'owner',
-                            salt: oldVault.salt,
-                            hash: oldVault.hash,
-                            iterations: oldVault.iterations || ITERATIONS,
-                            algo: oldVault.algo || DIGEST,
-                            createdAt: oldVault.createdAt || new Date().toISOString(),
-                            createdBy: 'system'
-                        }
-                    ],
-                    recoveryHash: null,
-                    recoverySalt: null
-                };
-            }
-        } catch {}
     }
-
-    // Se esiste l'Owner ma manca la Recovery Key, la generiamo e salviamo
-    if (data.users && data.users.some(u => u.role === 'owner') && !data.recoveryHash) {
-        const key = generateRecoveryKey();
-        const salt = crypto.randomBytes(SALT_BYTES).toString('hex');
-        data.recoverySalt = salt;
-        data.recoveryHash = hashPassword(key, salt);
-        data._initialRecoveryKey = key; // temporaneo per la visualizzazione iniziale
-        saveVault(data);
-    }
-
-    return data;
+    return { version: 3, users: [] };
 }
 
 function saveVault(data) {
@@ -92,27 +51,33 @@ function isFirstRun() {
     return !vault.users || vault.users.length === 0;
 }
 
-function setupOwner(username, password) {
+/**
+ * Setup iniziale dell'Owner con Email di recupero, Username e Password
+ */
+function setupOwner(username, password, email) {
     const cleanUser = (username || 'Owner').trim();
+    const cleanEmail = (email || '').trim().toLowerCase();
+
     if (!password || typeof password !== 'string' || password.length < 4) {
         throw new Error('La password deve contenere almeno 4 caratteri.');
     }
     if (!cleanUser) {
         throw new Error('Inserisci un nome utente valido per il Proprietario.');
     }
+    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+        throw new Error('Inserisci un indirizzo email valido per il recupero dell\'account.');
+    }
 
     const salt = crypto.randomBytes(SALT_BYTES).toString('hex');
     const hash = hashPassword(password, salt);
 
-    const recoveryKey = generateRecoveryKey();
-    const recoverySalt = crypto.randomBytes(SALT_BYTES).toString('hex');
-    const recoveryHash = hashPassword(recoveryKey, recoverySalt);
-
     const vault = {
         version: 3,
+        ownerEmail: cleanEmail,
         users: [
             {
                 username: cleanUser,
+                email: cleanEmail,
                 role: 'owner',
                 salt,
                 hash,
@@ -121,17 +86,14 @@ function setupOwner(username, password) {
                 createdAt: new Date().toISOString(),
                 createdBy: 'setup'
             }
-        ],
-        recoverySalt,
-        recoveryHash
+        ]
     };
 
     saveVault(vault);
     startSession({ username: cleanUser, role: 'owner' });
     return {
         success: true,
-        user: { username: cleanUser, role: 'owner' },
-        recoveryKey
+        user: { username: cleanUser, role: 'owner', email: cleanEmail }
     };
 }
 
@@ -210,71 +172,63 @@ function clearRememberedSession() {
     } catch {}
 }
 
-// ---- Recupero e Reset Credenziali con Master Recovery Key ----
-function resetOwnerWithRecoveryKey(recoveryKey, newUsername, newPassword) {
-    const cleanKey = (recoveryKey || '').trim().toUpperCase();
-    const cleanUser = (newUsername || 'Owner').trim();
+/**
+ * Recupero e Reimpostazione Password tramite Email Registrata
+ */
+function resetOwnerWithEmail(email, newPassword) {
+    const cleanEmail = (email || '').trim().toLowerCase();
 
-    if (!cleanKey) {
-        return { success: false, error: 'Inserisci la Master Recovery Key di emergenza.' };
-    }
-    if (!cleanUser || cleanUser.length < 2) {
-        return { success: false, error: 'Il nuovo nome utente deve avere almeno 2 caratteri.' };
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+        return { success: false, error: 'Inserisci un indirizzo email valido.' };
     }
     if (!newPassword || newPassword.length < 4) {
         return { success: false, error: 'La nuova password deve contenere almeno 4 caratteri.' };
     }
 
     const vault = loadVault();
-    if (!vault.recoveryHash || !vault.recoverySalt) {
-        return { success: false, error: 'Nessuna Master Recovery Key configurata nel sistema.' };
+    const owner = vault.users.find(u => u.role === 'owner');
+
+    if (!owner) {
+        return { success: false, error: 'Nessun account Proprietario trovato nel sistema.' };
     }
 
-    const inputHash = crypto.pbkdf2Sync(cleanKey, vault.recoverySalt, ITERATIONS, KEY_LENGTH, DIGEST);
-    const storedHash = Buffer.from(vault.recoveryHash, 'hex');
-
-    if (inputHash.length !== storedHash.length || !crypto.timingSafeEqual(inputHash, storedHash)) {
-        return { success: false, error: 'Master Recovery Key NON valida o errata.' };
+    const registeredEmail = (owner.email || vault.ownerEmail || '').trim().toLowerCase();
+    if (!registeredEmail) {
+        return { success: false, error: 'Nessuna email registrata per l\'account Proprietario.' };
     }
 
-    // Key valida! Troviamo o ricreiamo l'account Owner
-    let owner = vault.users.find(u => u.role === 'owner');
+    if (cleanEmail !== registeredEmail) {
+        return { success: false, error: 'L\'email inserita non corrisponde a quella associata al Proprietario.' };
+    }
+
+    // Email verificata con successo! Aggiorna la password
     const newSalt = crypto.randomBytes(SALT_BYTES).toString('hex');
     const newHash = hashPassword(newPassword, newSalt);
 
-    if (owner) {
-        owner.username = cleanUser;
-        owner.salt = newSalt;
-        owner.hash = newHash;
-        owner.updatedAt = new Date().toISOString();
-    } else {
-        vault.users.unshift({
-            username: cleanUser,
-            role: 'owner',
-            salt: newSalt,
-            hash: newHash,
-            iterations: ITERATIONS,
-            algo: DIGEST,
-            createdAt: new Date().toISOString(),
-            createdBy: 'recovery'
-        });
-    }
-
-    // Genera una nuova Recovery Key per il futuro
-    const newRecoveryKey = generateRecoveryKey();
-    const newRecoverySalt = crypto.randomBytes(SALT_BYTES).toString('hex');
-    vault.recoverySalt = newRecoverySalt;
-    vault.recoveryHash = hashPassword(newRecoveryKey, newRecoverySalt);
+    owner.salt = newSalt;
+    owner.hash = newHash;
+    owner.updatedAt = new Date().toISOString();
 
     saveVault(vault);
     clearRememberedSession();
 
     return {
         success: true,
-        message: 'Credenziali Proprietario (Owner) ripristinate con successo!',
-        user: { username: cleanUser, role: 'owner' },
-        newRecoveryKey
+        message: 'Password Proprietario reimpostata con successo! Ora puoi accedere.',
+        username: owner.username
     };
+}
+
+/**
+ * Reset completo del vault per ripartire da nuovo utente
+ */
+function resetToFirstRun() {
+    ensureDir();
+    const vault = { version: 3, users: [] };
+    saveVault(vault);
+    clearRememberedSession();
+    endSession();
+    return { success: true };
 }
 
 function startSession(userData) {
@@ -328,6 +282,7 @@ function listStaff() {
     const vault = loadVault();
     return vault.users.map(u => ({
         username: u.username,
+        email: u.email || '',
         role: u.role,
         createdAt: u.createdAt,
         createdBy: u.createdBy || 'sconosciuto'
@@ -425,17 +380,6 @@ function removeStaff(targetUsername) {
     return { success: true, removed: targetUsername };
 }
 
-function getRecoveryKeyInfo() {
-    if (!hasSession() || currentSession.role !== 'owner') {
-        return null;
-    }
-    const vault = loadVault();
-    return {
-        hasRecoveryKey: !!vault.recoveryHash,
-        initialRecoveryKey: vault._initialRecoveryKey || null
-    };
-}
-
 module.exports = {
     isFirstRun,
     setupOwner,
@@ -448,8 +392,8 @@ module.exports = {
     saveRememberedSession,
     getRememberedSession,
     clearRememberedSession,
-    resetOwnerWithRecoveryKey,
-    getRecoveryKeyInfo,
+    resetOwnerWithEmail,
+    resetToFirstRun,
     listStaff,
     addStaff,
     removeStaff,

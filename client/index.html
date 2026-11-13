@@ -635,6 +635,7 @@
             <h2 id="loginTitle">Accesso Staff Sentinel</h2>
             <p id="loginSubtitle">Inserisci le tue credenziali per accedere.</p>
             <input type="text" id="loginUsername" placeholder="Nome utente" autocomplete="username" style="letter-spacing:normal;text-align:left;margin-bottom:10px;">
+            <input type="email" id="loginEmail" placeholder="Email di sicurezza (per recupero password)" autocomplete="email" style="display:none;letter-spacing:normal;text-align:left;margin-bottom:10px;">
             <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" autofocus>
             <div class="login-error" id="loginError"></div>
             
@@ -661,7 +662,7 @@
 
                 <div class="update-controls">
 
-                    <span class="version-badge" id="versionBadge">27 beta 2</span>
+                    <span class="version-badge" id="versionBadge">27 beta 3</span>
 
                     <button class="quiet-button" id="checkUpdatesBtn" type="button">Controlla aggiornamenti</button>
 
@@ -1716,13 +1717,23 @@
             const passInput = document.getElementById('loginPassword');
             const errorEl = document.getElementById('loginError');
 
+            const emailInput = document.getElementById('loginEmail');
+            const rememberContainer = document.getElementById('rememberMeCheck')?.closest('div');
+
             if (firstRun) {
                 title.textContent = '👑 Registrazione Proprietario (Owner)';
-                subtitle.textContent = 'Primo avvio di Sentinel Core: crea il tuo account Owner e imposta la Master Password di sistema.';
+                subtitle.textContent = 'Primo avvio di Sentinel Core: crea il tuo account Owner, inserisci la tua email di sicurezza e imposta la password master.';
                 userInput.value = 'Owner';
-                userInput.placeholder = 'Nome Owner (es. LeadDev)';
-                btn.textContent = 'Crea Account Owner';
+                userInput.placeholder = 'Nome utente Owner';
+                if (emailInput) {
+                    emailInput.style.display = 'block';
+                    emailInput.placeholder = 'La tua email (per recupero password)';
+                }
+                if (rememberContainer) rememberContainer.style.display = 'none';
+                btn.textContent = 'Crea Account & Avvia Sentinel';
             } else {
+                if (emailInput) emailInput.style.display = 'none';
+                if (rememberContainer) rememberContainer.style.display = 'flex';
                 const hasSession = await ipcRenderer.invoke('auth:check-session');
                 if (hasSession) {
                     const currentUser = await ipcRenderer.invoke('auth:get-current-user');
@@ -1757,7 +1768,14 @@
                 errorEl.textContent = '';
 
                 if (firstRun) {
-                    const res = await ipcRenderer.invoke('auth:setup-owner', { username, password });
+                    const email = document.getElementById('loginEmail')?.value.trim();
+                    if (!email || !email.includes('@')) {
+                        errorEl.textContent = 'Inserisci un indirizzo email valido per la sicurezza.';
+                        document.getElementById('loginEmail')?.focus();
+                        btn.disabled = false;
+                        return;
+                    }
+                    const res = await ipcRenderer.invoke('auth:setup-owner', { username, password, email });
                     if (res.success) {
                         applyRbacUi(res.user);
                         overlay.classList.add('hidden');
@@ -1988,8 +2006,7 @@
             });
             recCancelBtn.addEventListener('click', () => recoveryModal.close());
             recSubmitBtn.addEventListener('click', async () => {
-                const key = document.getElementById('recKeyInput').value.trim();
-                const user = document.getElementById('recNewUsername').value.trim();
+                const email = document.getElementById('recEmailInput').value.trim();
                 const pwd = document.getElementById('recNewPassword').value;
                 const errDiv = document.getElementById('recError');
                 const succDiv = document.getElementById('recSuccess');
@@ -1997,8 +2014,13 @@
                 errDiv.style.display = 'none';
                 succDiv.style.display = 'none';
 
-                if (!key || !user || !pwd) {
-                    errDiv.textContent = 'Compila tutti i campi richiesti.';
+                if (!email || !pwd) {
+                    errDiv.textContent = 'Inserisci l'email e la nuova password.';
+                    errDiv.style.display = 'block';
+                    return;
+                }
+                if (pwd.length < 4) {
+                    errDiv.textContent = 'La password deve avere almeno 4 caratteri.';
                     errDiv.style.display = 'block';
                     return;
                 }
@@ -2007,20 +2029,19 @@
                 recSubmitBtn.textContent = 'Verifica in corso...';
 
                 try {
-                    const res = await ipcRenderer.invoke('auth:reset-owner', {
-                        recoveryKey: key,
-                        newUsername: user,
+                    const res = await ipcRenderer.invoke('auth:reset-with-email', {
+                        email: email,
                         newPassword: pwd
                     });
 
                     if (res.success) {
-                        succDiv.innerHTML = res.message + '<br><strong>Nuova Recovery Key:</strong> ' + res.newRecoveryKey;
+                        succDiv.innerHTML = '✅ ' + res.message;
                         succDiv.style.display = 'block';
                         setTimeout(() => {
                             recoveryModal.close();
-                            document.getElementById('loginUsername').value = user;
+                            document.getElementById('loginUsername').value = res.username || 'Owner';
                             document.getElementById('loginPassword').value = pwd;
-                        }, 2500);
+                        }, 2000);
                     } else {
                         errDiv.textContent = res.error || 'Errore durante il recupero.';
                         errDiv.style.display = 'block';
@@ -2030,7 +2051,7 @@
                     errDiv.style.display = 'block';
                 } finally {
                     recSubmitBtn.disabled = false;
-                    recSubmitBtn.textContent = 'Reimposta Credenziali';
+                    recSubmitBtn.textContent = 'Reimposta Password';
                 }
             });
         }
@@ -2306,28 +2327,24 @@
 
     <!-- Modal Recupero Master Password / Username con Recovery Key -->
     <dialog id="recoveryModal" style="background:#111923;border:1px solid rgba(0,231,194,0.4);border-radius:12px;color:#edf3f8;padding:24px;width:min(480px,92vw);box-shadow:0 20px 60px rgba(0,0,0,0.85);">
-        <h3 style="margin:0 0 8px;color:#00e7c2;font-size:18px;">🔑 Recupero Master - Sentinel Core</h3>
+        <h3 style="margin:0 0 8px;color:#00e7c2;font-size:18px;">📧 Recupero Password tramite Email</h3>
         <p style="font-size:12px;color:#8ba2b5;margin:0 0 16px;line-height:1.4;">
-            Hai dimenticato le credenziali del Proprietario? Inserisci la <strong>Master Recovery Key</strong> generata al primo avvio per impostare un nuovo nome utente e password.
+            Inserisci l'indirizzo <strong>Email registrato come Proprietario</strong> di Sentinel Core per impostare una nuova password.
         </p>
         <div style="display:flex;flex-direction:column;gap:12px;">
             <div>
-                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Master Recovery Key</label>
-                <input type="text" id="recKeyInput" placeholder="SENTINEL-XXXX-XXXX-XXXX-XXXX" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#00e7c2;font-family:monospace;font-weight:bold;text-transform:uppercase;">
+                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Email Proprietario Registrata</label>
+                <input type="email" id="recEmailInput" placeholder="es. tuoindirizzo@email.com" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#00e7c2;">
             </div>
             <div>
-                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Nuovo Nome Utente Owner</label>
-                <input type="text" id="recNewUsername" value="Owner" placeholder="Es. Owner" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#fff;">
-            </div>
-            <div>
-                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Nuova Password</label>
+                <label style="font-size:11px;color:#8ba2b5;display:block;margin-bottom:4px;">Nuova Password Desiderata</label>
                 <input type="password" id="recNewPassword" placeholder="Almeno 4 caratteri" style="width:100%;box-sizing:border-box;background:#090d14;border:1px solid #2a3a4b;border-radius:6px;padding:8px 10px;color:#fff;">
             </div>
             <div id="recError" style="color:#ff5c5c;font-size:11px;display:none;"></div>
             <div id="recSuccess" style="color:#00e7c2;font-size:11px;display:none;"></div>
             <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
                 <button class="quiet-button" id="recCancelBtn" type="button">Annulla</button>
-                <button class="primary-button" id="recSubmitBtn" type="button">Reimposta Credenziali</button>
+                <button class="primary-button" id="recSubmitBtn" type="button">Reimposta Password</button>
             </div>
         </div>
     </dialog>
