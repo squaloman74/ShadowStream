@@ -516,6 +516,15 @@
             position: fixed; inset: 0; z-index: 9999;
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             background: radial-gradient(ellipse at 12% -15%, rgba(0,231,194,.08), transparent 38%), #0b1018;
+            overflow-y: auto;
+            padding: 24px 16px;
+            box-sizing: border-box;
+        }
+        .login-box {
+            width: min(420px, 100%);
+            margin: auto;
+            max-height: 90vh;
+            overflow-y: auto;
         }
         #loginOverlay.hidden { display: none; }
         .login-box {
@@ -1816,7 +1825,10 @@
             if (!firstRun) {
                 regPanel.style.display = 'none';
                 loginPanel.style.display = 'block';
-                document.getElementById('loginUsername').focus();
+                const uInp = document.getElementById('loginUsername');
+                if (!uInp.value) uInp.value = 'Owner';
+                const pInp = document.getElementById('loginPassword');
+                pInp.focus();
             } else {
                 regPanel.style.display = 'block';
                 loginPanel.style.display = 'none';
