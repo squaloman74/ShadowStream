@@ -49,8 +49,8 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "thesqualoman1974",
-        "repo": "ShadowStream-versione-27-beta-1"
+        "owner": "squaloman74",
+        "repo": "ShadowStream"
       }
     ]
   },
