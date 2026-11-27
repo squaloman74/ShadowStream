@@ -497,3 +497,7 @@ release-verified/
 
 OllamaData/
 scratch/
+
+LlamaCache/
+llama.cpp/
+llama.zip

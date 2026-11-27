@@ -3,16 +3,20 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const EventEmitter = require('node:events');
+
+const authEvents = new EventEmitter();
 
 const ITERATIONS = 310_000;
 const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
 const SALT_BYTES = 32;
-const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minuti di inattivitÃ 
+const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minuti di inattività
 
 const vaultDir = path.join(process.env.APPDATA || require('os').homedir(), 'ShadowStream', 'security');
 const usersVaultPath = path.join(vaultDir, 'users.vault');
 const rememberedSessionPath = path.join(vaultDir, 'session.auth');
+const revocationsPath = path.join(vaultDir, 'revocations.json');
 
 const VALID_ROLES = ['owner', 'admin', 'moderator', 'helper'];
 
@@ -21,6 +25,52 @@ let lastActivityTimestamp = 0;
 
 function ensureDir() {
     fs.mkdirSync(vaultDir, { recursive: true });
+}
+
+function loadRevocations() {
+    ensureDir();
+    if (fs.existsSync(revocationsPath)) {
+        try {
+            const raw = fs.readFileSync(revocationsPath, 'utf8');
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.revokedUsers)) return parsed;
+        } catch (e) {
+            console.error('[Auth] Errore lettura revocations.json:', e.message);
+        }
+    }
+    return { revokedUsers: [] };
+}
+
+function saveRevocations(data) {
+    ensureDir();
+    fs.writeFileSync(revocationsPath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+function recordRevocation(username) {
+    if (!username) return;
+    const clean = String(username).toLowerCase().trim();
+    const data = loadRevocations();
+    if (!data.revokedUsers.some(u => u.username === clean)) {
+        data.revokedUsers.push({ username: clean, revokedAt: new Date().toISOString() });
+        saveRevocations(data);
+    }
+}
+
+function isRevoked(username) {
+    if (!username) return true;
+    const clean = String(username).toLowerCase().trim();
+    const data = loadRevocations();
+    return data.revokedUsers.some(u => u.username === clean);
+}
+
+function clearRevocation(username) {
+    if (!username) return;
+    const clean = String(username).toLowerCase().trim();
+    const data = loadRevocations();
+    const filtered = data.revokedUsers.filter(u => u.username !== clean);
+    if (filtered.length !== data.revokedUsers.length) {
+        saveRevocations({ revokedUsers: filtered });
+    }
 }
 
 function loadVault() {
@@ -116,8 +166,13 @@ function login(username, password, rememberMe = false) {
         return { success: false, error: 'Inserisci username e password.' };
     }
 
+    const clean = username.trim().toLowerCase();
+    if (isRevoked(clean)) {
+        return { success: false, error: 'Accesso negato: Questo account Staff è stato revocato dall’Amministratore.' };
+    }
+
     const vault = loadVault();
-    const user = vault.users.find(u => u.username.toLowerCase() === username.trim().toLowerCase());
+    const user = vault.users.find(u => u.username.toLowerCase() === clean);
     if (!user) {
         return { success: false, error: 'Utente non trovato o credenziali errate.' };
     }
@@ -303,6 +358,10 @@ function hasSession() {
         endSession();
         return false;
     }
+    if (currentSession.role !== 'owner' && isRevoked(currentSession.username)) {
+        endSession();
+        return false;
+    }
     return true;
 }
 
@@ -391,6 +450,7 @@ function addStaff(newUsername, newPassword, newRole) {
     });
 
     saveVault(vault);
+    clearRevocation(cleanUser);
     return {
         success: true,
         user: { username: cleanUser, role }
@@ -428,10 +488,20 @@ function removeStaff(targetUsername) {
 
     vault.users = vault.users.filter(u => u.username.toLowerCase() !== cleanTarget);
     saveVault(vault);
+
+    // Registra la revoca e notifica il Kill-Switch istantaneo
+    recordRevocation(cleanTarget);
+    authEvents.emit('staff-revoked', { username: cleanTarget, timestamp: Date.now() });
+
     return { success: true, removed: targetUsername };
 }
 
 module.exports = {
+    authEvents,
+    isRevoked,
+    recordRevocation,
+    clearRevocation,
+    loadRevocations,
     isFirstRun,
     setupOwner,
     login,

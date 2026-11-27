@@ -1,0 +1,66 @@
+{
+  "appId": "it.shadowstream.sentinelcore.premium",
+  "productName": "Sentinel Core Premium",
+  "asar": true,
+  "generateUpdatesFilesForAllChannels": true,
+  "directories": {
+    "output": "../sentinel-core-release/premium",
+    "buildResources": "build"
+  },
+  "files": [
+    "main-premium.js",
+    "main.js",
+    "index-premium.html",
+    "discord-notifier.js",
+    "update-errors.js",
+    "staff-authorization.js",
+    "auth-manager.js",
+    "config-manager.js",
+    "package.json",
+    "txadmin-service.js",
+    "mail-service.js"
+  ],
+  "extraResources": [
+    {
+      "from": "../assets",
+      "to": "assets",
+      "filter": [
+        "logo.png",
+        "icon.ico"
+      ]
+    },
+    {
+      "from": "../security",
+      "to": "security",
+      "filter": [
+        "index.js",
+        "config.js",
+        "server.js",
+        "background-daemon.js",
+        "services/**/*"
+      ]
+    },
+    {
+      "from": "../security/node_modules",
+      "to": "security/node_modules"
+    }
+  ],
+  "win": {
+    "target": "nsis",
+    "icon": "../assets/icon.ico",
+    "artifactName": "Sentinel-Core-Premium-Setup.exe",
+    "requestedExecutionLevel": "requireAdministrator"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true
+  },
+  "publish": [
+    {
+      "provider": "generic",
+      "url": "https://codeberg.org/thesqualoman1974/Sentinel_core/releases/download/latest/",
+      "channel": "beta"
+    }
+  ]
+}

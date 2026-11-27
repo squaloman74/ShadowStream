@@ -1,24 +1,44 @@
 'use strict';
 
 const nodemailer = require('nodemailer');
-
-const SMTP_CONFIG = {
-    service: 'gmail',
-    auth: {
-        user: 'sentinelcore.bot@gmail.com',
-        pass: 'dywjjwuraihyeuop' // App Password a 16 caratteri senza spazi
-    }
-};
-
-const FROM_HEADER = '"Sentinel Core Security" <sentinelcore.bot@gmail.com>';
+const configManager = require('./config-manager');
 
 let transporter = null;
+let currentTransportSignature = null;
 
+/**
+ * Ottiene o inizializza il transporter SMTP basandosi sulla configurazione sicura.
+ * Nessuna credenziale è codificata nel sorgente.
+ */
 function getTransporter() {
-    if (!transporter) {
-        transporter = nodemailer.createTransport(SMTP_CONFIG);
+    const config = configManager.loadConfig();
+    const smtpUser = process.env.SENTINEL_SMTP_USER || config.smtpUser || '';
+    const smtpPass = process.env.SENTINEL_SMTP_PASS || config.smtpPass || '';
+    const smtpService = process.env.SENTINEL_SMTP_SERVICE || config.smtpService || 'gmail';
+
+    if (!smtpUser || !smtpPass) {
+        throw new Error('Configurazione SMTP non presente o incompleta. Configura le credenziali nelle impostazioni Owner.');
+    }
+
+    const signature = `${smtpService}:${smtpUser}:${smtpPass}`;
+    if (!transporter || currentTransportSignature !== signature) {
+        transporter = nodemailer.createTransport({
+            service: smtpService,
+            auth: {
+                user: smtpUser,
+                pass: smtpPass
+            }
+        });
+        currentTransportSignature = signature;
     }
     return transporter;
+}
+
+function getFromHeader() {
+    const config = configManager.loadConfig();
+    const smtpUser = process.env.SENTINEL_SMTP_USER || config.smtpUser || 'noreply@sentinelcore.local';
+    const fromName = config.botName || 'Sentinel Core Security';
+    return `"${fromName}" <${smtpUser}>`;
 }
 
 /**
@@ -60,7 +80,7 @@ async function sendRegistrationConfirmation(toEmail, username, password) {
         `;
 
         await mailer.sendMail({
-            from: FROM_HEADER,
+            from: getFromHeader(),
             to: toEmail,
             subject: '👑 Sentinel Core - Conferma Registrazione Account',
             html
@@ -109,7 +129,7 @@ async function sendPasswordResetCode(toEmail, code, username) {
         `;
 
         await mailer.sendMail({
-            from: FROM_HEADER,
+            from: getFromHeader(),
             to: toEmail,
             subject: `🔐 [${code}] Codice di recupero Sentinel Core`,
             html
@@ -140,7 +160,7 @@ async function sendPasswordChangedNotification(toEmail, username) {
         `;
 
         await mailer.sendMail({
-            from: FROM_HEADER,
+            from: getFromHeader(),
             to: toEmail,
             subject: '✅ Sentinel Core - Password aggiornata con successo',
             html

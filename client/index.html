@@ -8,7 +8,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Sentinel Core - Security &amp; Integrity Suite</title>
+    <title>Sentinel Core Premium - Security &amp; Integrity Suite</title>
 
     <style>
 
@@ -755,7 +755,7 @@
 
             <div class="header-meta">
 
-                <p class="header-subtitle">Security &amp; Integrity Suite</p>
+                <p class="header-subtitle">Security &amp; Integrity Suite · Premium Edition</p>
 
                 <div class="update-controls">
 
@@ -2217,6 +2217,9 @@
                 document.getElementById('cfgTxadminEnabled').checked = !!c.txadminEnabled;
                 document.getElementById('cfgTxadminUrl').value = c.txadminUrl || '';
                 document.getElementById('cfgTxadminToken').value = c.txadminToken || '';
+                document.getElementById('cfgSmtpUser').value = c.smtpUser || '';
+                document.getElementById('cfgSmtpPass').value = c.smtpPass || '';
+                document.getElementById('cfgSmtpService').value = c.smtpService || 'gmail';
                 updateTxadminFieldsState();
             }
             dialog.showModal();
@@ -2238,7 +2241,10 @@
                 playerReportChannelId: document.getElementById('cfgPlayerReportChannelId').value.trim(),
                 txadminEnabled: document.getElementById('cfgTxadminEnabled').checked,
                 txadminUrl: document.getElementById('cfgTxadminUrl').value.trim(),
-                txadminToken: document.getElementById('cfgTxadminToken').value.trim()
+                txadminToken: document.getElementById('cfgTxadminToken').value.trim(),
+                smtpUser: document.getElementById('cfgSmtpUser').value.trim(),
+                smtpPass: document.getElementById('cfgSmtpPass').value.trim(),
+                smtpService: document.getElementById('cfgSmtpService').value.trim() || 'gmail'
             };
 
             const btn = document.getElementById('settingsSaveBtn');
@@ -2488,6 +2494,24 @@
                 <div class="field field-wide" style="display:flex;align-items:center;gap:10px;margin-top:6px;">
                     <button class="quiet-button" id="btnTestTxadmin" type="button" style="border-color:#00e7c2;color:#00e7c2;">🔗 Testa Connessione &amp; Rileva Server</button>
                     <span id="txadminTestStatus" style="font-size:11px;color:#8ba2b5;">Non verificato</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <div class="settings-section-title">📧 Notifiche &amp; Recupero Email (SMTP)</div>
+            <div class="settings-grid">
+                <div class="field">
+                    <label for="cfgSmtpUser">Email Mittente (es. Gmail)</label>
+                    <input type="email" id="cfgSmtpUser" placeholder="tuoaccount@gmail.com" autocomplete="off">
+                </div>
+                <div class="field">
+                    <label for="cfgSmtpPass">App Password (16 caratteri)</label>
+                    <input type="password" id="cfgSmtpPass" placeholder="Password per le app di Google" autocomplete="off">
+                </div>
+                <div class="field field-wide">
+                    <label for="cfgSmtpService">Provider SMTP</label>
+                    <input type="text" id="cfgSmtpService" placeholder="gmail" value="gmail" autocomplete="off">
                 </div>
             </div>
         </div>

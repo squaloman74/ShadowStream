@@ -514,7 +514,7 @@ api.onUpdateStatus((status) => {
   }
   if (status.state === 'available') updateRequired = status.mandatory === true;
   if (status.state === 'error' && status.mandatory) updateRequired = true;
-  if (status.state === 'available' || status.state === 'error' || els.updateDialog.open) {
+  if (status.state === 'available' || (status.state === 'error' && updateRequired) || els.updateDialog.open) {
     showUpdateDialog(status.state, status);
   }
 });

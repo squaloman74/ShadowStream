@@ -5,8 +5,12 @@
   "description": "Sentinel Core - Security & Integrity Suite for FiveM server management",
   "main": "main.js",
   "scripts": {
+    "start": "electron .",
+    "start:premium": "electron main-premium.js",
+    "start:pro": "electron main-pro.js",
     "build:win": "electron-builder --win nsis --x64",
-    "start": "electron ."
+    "build:premium": "electron-builder --win nsis --x64 --config electron-builder-premium.json",
+    "build:pro": "electron-builder --win nsis --x64 --config electron-builder-pro.json"
   },
   "build": {
     "appId": "it.shadowstream.sentinelcore",

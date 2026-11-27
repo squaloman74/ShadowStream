@@ -22,6 +22,7 @@ const { createDestinationStore } = require('./streaming/destination-store');
 const { authorizeYoutube } = require('./streaming/youtube-oauth');
 const { getYoutubeStreamIngest, listYoutubeStreams } = require('./streaming/youtube-api');
 const { createSecurityMonitor } = require('./security-monitor');
+const { getUpdateErrorMessage } = require('./update-errors');
 
 for (const output of [process.stdout, process.stderr]) {
   output.on('error', (error) => {
@@ -951,10 +952,11 @@ function configureUpdater() {
     send('update:status', { state: 'not-available' });
   });
   autoUpdater.on('error', (error) => {
-    log('error', `Aggiornamento non riuscito: ${error.message}`);
+    const message = getUpdateErrorMessage(error);
+    log('error', `Aggiornamento non riuscito: ${message}`);
     send('update:status', {
       state: 'error',
-      message: error.message,
+      message,
       mandatory: mandatoryUpdateVersion !== null,
     });
   });
@@ -991,8 +993,9 @@ function checkForUpdates() {
   updateCheckPromise = autoUpdater.checkForUpdates()
     .then(() => true)
     .catch((error) => {
-      log('error', `Controllo aggiornamenti non riuscito: ${error.message}`);
-      send('update:status', { state: 'error', message: error.message });
+      const message = getUpdateErrorMessage(error);
+      log('error', `Controllo aggiornamenti non riuscito: ${message}`);
+      send('update:status', { state: 'error', message });
       return false;
     })
     .finally(() => {
@@ -1009,10 +1012,11 @@ function downloadUpdate() {
   updateDownloadPromise = autoUpdater.downloadUpdate()
     .then(() => true)
     .catch((error) => {
-      log('error', `Download aggiornamento non riuscito: ${error.message}`);
+      const message = getUpdateErrorMessage(error);
+      log('error', `Download aggiornamento non riuscito: ${message}`);
       send('update:status', {
         state: 'error',
-        message: error.message,
+        message,
         mandatory: mandatoryUpdateVersion !== null,
       });
       return false;

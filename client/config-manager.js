@@ -17,7 +17,10 @@ const DEFAULT_CONFIG = {
     playerReportChannelId: '',
     txadminEnabled: false,
     txadminUrl: '',
-    txadminToken: ''
+    txadminToken: '',
+    smtpUser: '',
+    smtpPass: '',
+    smtpService: 'gmail'
 };
 
 function ensureDir() {
@@ -75,6 +78,9 @@ function syncEnvFile(config) {
         if (config.banUnbanChannelId) existing['BAN_UNBAN_CHANNEL_ID'] = config.banUnbanChannelId;
         if (config.richiamiBanChannelId) existing['RICHIAMI_BAN_CHANNEL_ID'] = config.richiamiBanChannelId;
         if (config.playerReportChannelId) existing['PLAYER_REPORT_CHANNEL_ID'] = config.playerReportChannelId;
+        if (config.smtpUser) existing['SENTINEL_SMTP_USER'] = config.smtpUser;
+        if (config.smtpPass) existing['SENTINEL_SMTP_PASS'] = config.smtpPass;
+        if (config.smtpService) existing['SENTINEL_SMTP_SERVICE'] = config.smtpService;
 
         // Preserva PORT se presente
         if (!existing['PORT']) existing['PORT'] = '3001';
